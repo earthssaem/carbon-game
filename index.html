@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050805">
+<title>행성 감수 보고서 — 탄소 순환</title>
+
+<!-- 유일하게 허용된 외부 의존성: 한글 도트/비트맵 웹폰트 (Galmuri11) -->
+<style>@import url('https://cdn.jsdelivr.net/gh/quiple/galmuri/dist/Galmuri11.css');</style>
+
+<style>
+/* =========================================================================
+   ★★★ 밸런싱 상수는 전부 <script> 상단 CFG 객체 한 곳에 있습니다 ★★★
+   여기(CSS)는 순수하게 외형/촉각(도장·연쇄·글리치)만 담당합니다.
+   팔레트 엄수: 검정 배경 + 인광초록(#33ff66) + 경고 호박(#ffb000)/적(#ff3b30)
+   ========================================================================= */
+:root{
+  --bg:#050805;
+  --grn:#33ff66;       /* 주색: 인광 초록 */
+  --grn-dim:#1a7a38;   /* 명도 낮춘 초록 (권 구분·비활성) */
+  --grn-deep:#0c3d1c;
+  --amber:#ffb000;     /* 경고 */
+  --red:#ff3b30;       /* 위험 */
+  --paper:#0a140c;
+  --scan:rgba(0,0,0,0.28);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent; margin:0; padding:0;}
+html,body{height:100%;}
+body{
+  background:var(--bg); color:var(--grn);
+  font-family:'Galmuri11','Galmuri',monospace;
+  font-size:15px; line-height:1.5;
+  overflow:hidden; position:fixed; inset:0;
+  image-rendering:pixelated; image-rendering:crisp-edges;
+  text-shadow:0 0 4px rgba(51,255,102,0.35);
+  -webkit-user-select:none; user-select:none;
+  letter-spacing:0.2px;
+}
+/* CRT 스캔라인 + 인광 잔상 + 비네트 오버레이 (전 화면 위) */
+#crt{position:fixed; inset:0; z-index:9000; pointer-events:none;}
+#crt::before{ /* 스캔라인 */
+  content:""; position:absolute; inset:0;
+  background:repeating-linear-gradient(to bottom,
+     transparent 0, transparent 2px, var(--scan) 3px, var(--scan) 3px);
+  background-size:100% 4px; opacity:0.55;
+}
+#crt::after{ /* 비네트 + 곡률 */
+  content:""; position:absolute; inset:0;
+  background:radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%);
+}
+#flicker{position:fixed; inset:0; z-index:9001; pointer-events:none;
+  background:var(--grn); opacity:0; mix-blend-mode:overlay;}
+@keyframes crtflk{0%,100%{opacity:0}50%{opacity:0.04}}
+#crt.on #flicker{animation:crtflk 0.12s infinite;}
+
+/* 전역 흔들림 (도장/연쇄용) */
+@keyframes shake{
+  0%{transform:translate(0,0)} 20%{transform:translate(-3px,2px)}
+  40%{transform:translate(3px,-2px)} 60%{transform:translate(-2px,-1px)}
+  80%{transform:translate(2px,2px)} 100%{transform:translate(0,0)}}
+.shake{animation:shake 0.32s steps(2) 1;}
+.shake-hard{animation:shake 0.5s steps(2) 2;}
+
+/* 글리치 (연쇄·폭주) */
+@keyframes glitch{
+  0%{filter:none; transform:translate(0)}
+  25%{filter:hue-rotate(-20deg) saturate(2); transform:translate(-2px,0)}
+  50%{filter:invert(0.06); transform:translate(2px,-1px)}
+  75%{filter:hue-rotate(20deg); transform:translate(-1px,1px)}
+  100%{filter:none; transform:translate(0)}}
+.glitch{animation:glitch 0.18s steps(2) infinite;}
+
+#app{position:relative; width:100%; height:100%; max-width:560px; margin:0 auto;
+  display:flex; flex-direction:column; overflow:hidden;}
+
+.screen{position:absolute; inset:0; display:none; flex-direction:column;
+  padding:10px; overflow:hidden;}
+.screen.active{display:flex;}
+
+/* 공통 픽셀 박스 */
+.box{border:2px solid var(--grn-dim); background:rgba(6,20,10,0.6);
+  padding:8px 10px; position:relative;}
+.box.hl{border-color:var(--grn);}
+h1,h2,h3{font-weight:normal; letter-spacing:0.5px;}
+.btn{border:2px solid var(--grn); background:transparent; color:var(--grn);
+  font-family:inherit; font-size:15px; padding:10px 14px; cursor:pointer;
+  text-shadow:inherit; letter-spacing:0.5px; transition:none;}
+.btn:active{background:var(--grn); color:#031006; box-shadow:0 0 12px var(--grn);}
+.btn.big{font-size:18px; padding:14px 18px; width:100%;}
+.dim{color:var(--grn-dim); text-shadow:none;}
+.amber{color:var(--amber); text-shadow:0 0 4px rgba(255,176,0,0.4);}
+.red{color:var(--red); text-shadow:0 0 5px rgba(255,59,48,0.5);}
+.center{text-align:center;}
+.blink{animation:bl 1s steps(2) infinite;}
+@keyframes bl{50%{opacity:0.15}}
+
+/* ===================== 인트로 (외권 진입 + 오로라) ===================== */
+#intro{justify-content:center; align-items:center; gap:14px; text-align:center;}
+#auroraWrap{width:100%; height:190px; position:relative; overflow:hidden;
+  border:2px solid var(--grn-dim);}
+#introTitle{font-size:24px; line-height:1.35; letter-spacing:1px;}
+#introSub{font-size:13px; max-width:340px;}
+.typed{white-space:pre-wrap;}
+
+/* ===================== HUD (게이지·에너지·나이) ===================== */
+#hud{flex:0 0 auto;}
+#topbar{display:flex; justify-content:space-between; align-items:center;
+  font-size:12px; gap:6px; margin-bottom:4px;}
+#ageName{font-size:15px; letter-spacing:1px;}
+#gauges{display:grid; grid-template-columns:repeat(4,1fr); gap:5px; margin-bottom:5px;}
+.gauge{border:1px solid var(--grn-dim); padding:3px 4px 4px; position:relative; overflow:hidden;}
+.gauge .lab{font-size:11px; display:flex; justify-content:space-between; line-height:1.2;}
+.gauge .barwrap{height:9px; background:#04110a; margin-top:2px; border:1px solid var(--grn-deep); position:relative;}
+.gauge .bar{height:100%; background:var(--grn-dim); width:0%;}
+.gauge .val{font-size:11px; text-align:right; line-height:1.3;}
+.gauge.warn .bar{background:var(--amber);}
+.gauge.crit{border-color:var(--red);}
+.gauge.crit .bar{background:var(--red);}
+.gauge.pulse{animation:gpulse 0.5s steps(2) infinite;}
+@keyframes gpulse{50%{box-shadow:0 0 10px var(--red); border-color:var(--red);}}
+#energyRow{display:flex; gap:6px; font-size:11px; margin-bottom:5px; flex-wrap:wrap;}
+.ebadge{border:1px solid var(--grn-deep); padding:1px 5px;}
+.ebadge b{color:var(--grn);}
+#buriedLine{font-size:12px; display:flex; justify-content:space-between; margin-bottom:4px;
+  border:1px dashed var(--grn-deep); padding:2px 6px;}
+
+/* ===================== 지도 (SVG + 밸브 노드) ===================== */
+#mapWrap{flex:1 1 auto; position:relative; min-height:0; border:2px solid var(--grn-dim);
+  background:radial-gradient(ellipse at 50% 40%, #06180c 0%, #030a05 100%); overflow:hidden;}
+#map{width:100%; height:100%; display:block;}
+.sphereBox{fill:rgba(8,30,15,0.55); stroke:var(--grn-dim); stroke-width:0.5;}
+.sphereLbl{fill:var(--grn); font-family:'Galmuri11',monospace; font-size:4px; text-anchor:middle;}
+.sphereAmt{fill:var(--grn-dim); font-size:2.6px; text-anchor:middle;}
+.flowpath{stroke:var(--grn-deep); stroke-width:0.7; fill:none; opacity:0.55;}
+.flowpath.lit{stroke:var(--amber); stroke-width:1.3; opacity:1;
+  filter:drop-shadow(0 0 2px var(--amber));}
+.flowpath.chain{stroke:var(--red); stroke-width:1.6; opacity:1;
+  filter:drop-shadow(0 0 3px var(--red));}
+.valve{cursor:pointer;}
+.valve .vc{fill:#04110a; stroke:var(--grn-dim); stroke-width:0.6;}
+.valve.lv1 .vc{stroke:var(--grn); fill:#0a2414;}
+.valve.lv2 .vc{stroke:var(--amber); fill:#221800; filter:drop-shadow(0 0 2px var(--amber));}
+.valve.locked{opacity:0.28;}
+.valve .vn{fill:var(--grn); font-size:3px; text-anchor:middle; dominant-baseline:central; font-family:'Galmuri11',monospace;}
+.valve.locked .vn{fill:var(--grn-dim);}
+.valve .vstate{fill:var(--grn-dim); font-size:2px; text-anchor:middle;}
+.valve.spin{animation:vspin 0.24s steps(3) 1;}
+@keyframes vspin{0%{transform:rotate(0)}100%{transform:rotate(30deg)}}
+
+/* 지도 위 떠오르는 숫자 즙 */
+#fx{position:absolute; inset:0; pointer-events:none; overflow:hidden;}
+.floatnum{position:absolute; font-size:15px; font-weight:normal; pointer-events:none;
+  animation:floatup 0.9s steps(6) forwards;}
+@keyframes floatup{0%{transform:translateY(0); opacity:1}100%{transform:translateY(-34px); opacity:0}}
+.chainpop{position:absolute; left:50%; top:38%; transform:translate(-50%,-50%);
+  font-size:34px; color:var(--red); text-shadow:0 0 12px var(--red);
+  animation:cpop 0.7s steps(4) forwards; letter-spacing:2px;}
+@keyframes cpop{0%{transform:translate(-50%,-50%) scale(0.4); opacity:0}
+  30%{transform:translate(-50%,-50%) scale(1.15); opacity:1}
+  100%{transform:translate(-50%,-50%) scale(1); opacity:0}}
+
+/* ===================== 하단 조작바 ===================== */
+#actionbar{flex:0 0 auto; display:flex; gap:6px; margin-top:6px; align-items:stretch;}
+#actionbar .btn{flex:1; font-size:13px; padding:9px 4px;}
+#tokLine{font-size:11px; text-align:center; margin-top:3px;}
+
+/* ===================== 도장 오버레이 ===================== */
+#stampLayer{position:fixed; inset:0; z-index:8000; display:none; align-items:center; justify-content:center;
+  pointer-events:none;}
+#stampLayer.show{display:flex;}
+.stampMark{position:relative; opacity:0;}
+.stampMark.slam{animation:slam 0.45s cubic-bezier(.2,1.4,.4,1) forwards;}
+@keyframes slam{0%{transform:scale(3.2) rotate(-18deg); opacity:0}
+  55%{transform:scale(0.85) rotate(-9deg); opacity:1}
+  70%{transform:scale(1.05) rotate(-11deg)}100%{transform:scale(1) rotate(-10deg); opacity:1}}
+.stampMark svg{filter:drop-shadow(0 0 3px currentColor);}
+
+/* ===================== 결단 / 팝업 모달 ===================== */
+.overlay{position:fixed; inset:0; z-index:7000; display:none; flex-direction:column;
+  align-items:center; justify-content:center; padding:16px; gap:12px;
+  background:rgba(2,7,4,0.86);}
+.overlay.show{display:flex;}
+.modal{border:2px solid var(--grn); background:var(--paper); padding:14px; max-width:420px; width:100%;}
+.count{font-size:40px; text-align:center; letter-spacing:3px;}
+
+/* 도감 화면 */
+#codexGrid{display:grid; grid-template-columns:repeat(3,1fr); gap:5px; overflow-y:auto; flex:1;
+  padding-right:2px;}
+.cdx{border:1px solid var(--grn-deep); padding:4px; font-size:10px; min-height:52px; position:relative;}
+.cdx.got{border-color:var(--grn-dim);}
+.cdx.locked{color:var(--grn-deep); text-align:center; display:flex; align-items:center; justify-content:center; font-size:16px;}
+.cdx .tag{font-size:8px; color:var(--amber);}
+.cdx .nm{font-size:11px; color:var(--grn);}
+.cdx .src{font-size:9px; color:var(--grn-dim); line-height:1.25; text-shadow:none; margin-top:2px;}
+
+/* 갤러리 */
+#galGrid{display:grid; grid-template-columns:repeat(2,1fr); gap:6px; overflow-y:auto; flex:1;}
+.endcard{border:1px solid var(--grn-deep); padding:6px; font-size:11px; min-height:60px;}
+.endcard.got{border-color:var(--grn-dim);}
+.endcard.locked{color:var(--grn-deep); text-align:center; display:flex; align-items:center; justify-content:center;}
+.endcard .en{color:var(--grn); font-size:13px;}
+.endcard .ec{color:var(--grn-dim); font-size:9px; text-shadow:none;}
+
+/* 보고서 / 프린터 출력 */
+#reportBody{flex:1; overflow-y:auto; white-space:pre-wrap; font-size:13px; line-height:1.55;
+  border:2px solid var(--grn-dim); padding:12px; background:#040d06;}
+.printline{opacity:0;}
+.printline.show{opacity:1;}
+
+/* 토스트 / 도감 해금 */
+#toast{position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:7500;
+  border:2px solid var(--grn); background:var(--paper); padding:8px 12px; font-size:12px;
+  display:none; max-width:90%; text-align:center;}
+#toast.show{display:block; animation:tin 0.25s steps(3);}
+@keyframes tin{0%{transform:translate(-50%,-16px); opacity:0}100%{transform:translate(-50%,0); opacity:1}}
+
+/* 이벤트 예고 배너 */
+#warnBanner{position:absolute; top:6px; left:50%; transform:translateX(-50%); z-index:60;
+  border:2px solid var(--amber); background:rgba(20,12,0,0.9); color:var(--amber);
+  padding:4px 10px; font-size:12px; display:none; text-align:center; max-width:94%;}
+#warnBanner.show{display:block;}
+#warnBanner.crit{border-color:var(--red); color:var(--red);}
+
+/* 나이 전환 인터스티셜 */
+#ageCard{position:fixed; inset:0; z-index:7200; display:none; flex-direction:column;
+  align-items:center; justify-content:center; background:var(--bg); gap:10px;}
+#ageCard.show{display:flex;}
+#ageBig{font-size:30px; letter-spacing:2px; text-align:center;}
+#ageYear{font-size:22px; color:var(--amber);}
+
+#muteBtn{cursor:pointer;}
+.small{font-size:11px;}
+.scrolly{overflow-y:auto;}
+</style>
+</head>
+<body>
+<div id="crt" class="on"><div id="flicker"></div></div>
+
+<div id="app">
+
+  <!-- ================= 인트로 ================= -->
+  <div class="screen active" id="intro">
+    <div id="auroraWrap"><svg id="auroraSvg" viewBox="0 0 300 190" width="100%" height="100%"></svg></div>
+    <div id="introTitle">행성 감수 보고서</div>
+    <div id="introSub" class="dim typed"></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+      <button class="btn big" id="startBtn" style="width:auto">▸ 외권 진입 / 감수 개시</button>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn" id="toCodex1">도감</button>
+      <button class="btn" id="toGallery1">엔딩 갤러리</button>
+      <button class="btn" id="muteBtn2">🔊 소리</button>
+      <button class="btn" id="wipeBtn">기록 초기화</button>
+    </div>
+    <div class="small dim" id="introStats"></div>
+  </div>
+
+  <!-- ================= 게임 (튜토리얼+본편 공용) ================= -->
+  <div class="screen" id="game">
+    <div id="hud">
+      <div id="topbar">
+        <span id="ageName">—</span>
+        <span>
+          <span id="tickLbl" class="dim">틱 0</span>
+          <span id="muteBtn" class="btn" style="padding:2px 6px; font-size:11px">🔊</span>
+          <span id="pauseBtn" class="btn" style="padding:2px 6px; font-size:11px">⏸</span>
+          <span id="menuBtn" class="btn" style="padding:2px 6px; font-size:11px">≡</span>
+        </span>
+      </div>
+      <div id="gauges"></div>
+      <div id="energyRow"></div>
+      <div id="buriedLine">
+        <span>당신이 매장한 양: <b id="buriedNum" class="amber">0</b></span>
+        <span>태운 양: <b id="burnedNum" class="red">0</b></span>
+      </div>
+    </div>
+
+    <div id="mapWrap">
+      <svg id="map" viewBox="0 0 100 108"></svg>
+      <div id="fx"></div>
+      <div id="warnBanner"></div>
+    </div>
+
+    <div id="actionbar">
+      <button class="btn" id="objBtn">임무</button>
+      <button class="btn" id="codexBtn2">도감 <span id="cdxCount" class="dim"></span></button>
+      <button class="btn" id="advanceBtn">▸ 시대 종료</button>
+    </div>
+    <div id="tokLine" class="dim"></div>
+  </div>
+
+  <!-- ================= 도감 ================= -->
+  <div class="screen" id="codex">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <h2>상호작용 도감 <span id="codexProg" class="amber"></span></h2>
+      <button class="btn" id="codexBack">◂ 뒤로</button>
+    </div>
+    <div class="small dim" style="margin-bottom:6px;">세로=주는 권 · 가로=받는 권. 미발견 항목은 게임 중 처음 발생 시 열립니다.</div>
+    <div id="codexGrid"></div>
+  </div>
+
+  <!-- ================= 엔딩 갤러리 ================= -->
+  <div class="screen" id="gallery">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <h2>행성 결말 갤러리 <span id="galProg" class="amber"></span></h2>
+      <button class="btn" id="galBack">◂ 뒤로</button>
+    </div>
+    <div id="galGrid"></div>
+  </div>
+
+  <!-- ================= 보고서 (엔딩/사망) ================= -->
+  <div class="screen" id="report">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <h2 id="reportTitle">감수 보고서</h2>
+      <span class="dim small blink" id="printing">▌출력중</span>
+    </div>
+    <div id="reportBody"></div>
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <button class="btn" id="reportStamp" style="flex:1">확인 도장</button>
+      <button class="btn" id="reportGallery" style="display:none">갤러리</button>
+      <button class="btn" id="reportRetry" style="display:none">재감수</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- 도장 레이어 -->
+<div id="stampLayer"><div class="stampMark" id="stampMark"></div></div>
+
+<!-- 결단 오버레이 -->
+<div class="overlay" id="crisisOv">
+  <div class="modal">
+    <div id="crisisTitle" class="amber" style="font-size:15px; margin-bottom:6px;"></div>
+    <div id="crisisDesc" class="small dim" style="margin-bottom:10px;"></div>
+    <button class="btn big" id="crisisA" style="margin-bottom:8px; text-align:left"></button>
+    <button class="btn big" id="crisisB" style="text-align:left"></button>
+    <div class="count amber" id="crisisCount">8</div>
+  </div>
+</div>
+
+<!-- 자동정지: 피드백 루프 연쇄 -->
+<div class="overlay" id="chainOv">
+  <div class="modal" style="border-color:var(--red)">
+    <div class="red" style="font-size:16px; margin-bottom:8px;">⚠ 자동 정지 — 양의 피드백 루프</div>
+    <div id="chainDesc" class="typed" style="font-size:13px; min-height:120px;"></div>
+    <button class="btn big red" id="chainResume" style="margin-top:8px; border-color:var(--red); color:var(--red)">▸ 관측 계속 (도장)</button>
+  </div>
+</div>
+
+<!-- 임무/메뉴 오버레이 -->
+<div class="overlay" id="objOv">
+  <div class="modal">
+    <div class="amber" style="margin-bottom:6px;">현 시대 감수 지침</div>
+    <div id="objText" class="small" style="line-height:1.6;"></div>
+    <button class="btn big" id="objClose" style="margin-top:10px;">닫기</button>
+  </div>
+</div>
+
+<!-- 메뉴 -->
+<div class="overlay" id="menuOv">
+  <div class="modal center">
+    <div class="amber" style="margin-bottom:10px;">감수 콘솔</div>
+    <button class="btn big" id="menuResume" style="margin-bottom:8px;">계속</button>
+    <button class="btn big" id="menuCodex" style="margin-bottom:8px;">도감</button>
+    <button class="btn big" id="menuGallery" style="margin-bottom:8px;">엔딩 갤러리</button>
+    <button class="btn big" id="menuQuit">감수 중단 → 인트로</button>
+  </div>
+</div>
+
+<!-- 나이 전환 -->
+<div id="ageCard"><div id="ageBig">—</div><div id="ageYear">—</div><div class="dim small blink">▸ 계속하려면 화면을 탭</div></div>
+
+<!-- 토스트 -->
+<div id="toast"></div>
+
+<script>
+/* =====================================================================================
+   행성 감수 보고서 — 지구 시스템 탄소 순환 게임
+   단일 파일 / 인라인 전부 / 이미지·라이브러리 없음 / 사운드 런타임 생성
+   -------------------------------------------------------------------------------------
+   ★ 밸런싱 상수 CFG — 여기 한 곳에서만 조정 (12-3 요구사항)
+   ===================================================================================== */
+const CFG = {
+  tickMs: 3000,               // 1틱 ≈ 3초 (느린 실시간)
+  // 권별 저장 용량(게이지 최대) — 지권이 압도적(탄소 99.9%가 지권)
+  cap:   { geo: 1000000, atm: 1400, hyd: 6000, bio: 2600 },
+  // 본편 시작 분포 (원시 지구: 거의 전부 지권)
+  start: { geo: 992000,  atm: 520,  hyd: 340,  bio: 0 },
+  // 에너지 예산(틱당) — 상호 전환 불가. 태양 압도, 내부/조력 희소 → 딜레마 재료
+  energy:{ solar: 120, internal: 14, tidal: 5 },
+  // 기권 CO2 임계
+  atmWarn: 780, atmCrit: 1050, atmGameOver: 1360, atmSnowball: 90,
+  // 수온/용해도 피드백
+  tempBase: 14, tempPerAtm: 0.011,   // 수온 = base + perAtm*(atm-기준)
+  atmRef: 520,                        // 수온 기준 기권값
+  feedbackTemp: 19,                   // 이 수온 넘으면 ⑥방출 자동 가속 시작 (기권 CO₂≈975)
+  runawayTemp: 22,                    // 폭주 임계 (기권 CO₂≈1250) — 반드시 게임오버(1360) 전에 발동
+  releaseGain: 0.9,                   // 피드백 방출 계수
+  // 생물권
+  bioLethalAtm: 1150,                 // 이 이상 지속되면 생물권 붕괴 진행
+  bioBloomFrac: 0.92,                 // 생물권 폭증 판정(대산화)
+  // 지권 포화(늪 행성)
+  geoSatFrac: 1.02,                   // 시작 대비 이 배수 초과 매장 → 포화
+  // 밸브 기본 유량(보통 상태, 틱당) — 활짝=×2.4
+  wideMul: 2.4,
+  // 페이즈별 조작 권한 토큰(동시에 열어둘 수 있는 밸브 수)
+  tokens: [99, 3, 4, 4, 4, 3],        // idx0 튜토리얼 사실상 무제한
+};
+
+/* ---------- 밸브 정의 ①~⑪ (학습지 5-2, 5-5) ----------
+   from/to: 권 키 (geo/atm/hyd/bio) — bio→geo 등. mantle은 지권내부(⑪)
+   e: 구동 에너지 (solar/internal/tidal/anthro) — 상호 전환 불가
+   base: 보통 유량                                                            */
+const VALVES = {
+  1:  { sym:'①', name:'화석 연료 연소', from:'geo', to:'atm', e:'anthro',  base:34, x:32, y:52 },
+  2:  { sym:'②', name:'광합성',        from:'atm', to:'bio', e:'solar',    base:20, x:34, y:37 },
+  3:  { sym:'③', name:'호흡',          from:'bio', to:'atm', e:'solar',    base:16, x:44, y:41 },
+  4:  { sym:'④', name:'화석 연료 생성', from:'bio', to:'geo', e:'solar',    base:14, x:28, y:72 },
+  5:  { sym:'⑤', name:'용해',          from:'atm', to:'hyd', e:'solar',    base:18, x:66, y:37 },
+  6:  { sym:'⑥', name:'방출',          from:'hyd', to:'atm', e:'solar',    base:18, x:60, y:41 },
+  7:  { sym:'⑦', name:'탄산 칼슘 용해', from:'geo', to:'hyd', e:'tidal',    base:8,  x:72, y:70 },
+  8:  { sym:'⑧', name:'해저 탄산염 퇴적',from:'hyd', to:'geo', e:'tidal',   base:9,  x:62, y:74 },
+  9:  { sym:'⑨', name:'해저 화산 분출', from:'geo', to:'hyd', e:'internal', base:7,  x:78, y:84 },
+  10: { sym:'⑩', name:'화산 분출',     from:'geo', to:'atm', e:'internal', base:12, x:50, y:59 },
+  11: { sym:'⑪', name:'맨틀로 하강',    from:'geo', to:'geo', e:'internal', base:20, x:50, y:98, mantle:true },
+};
+const ENAME = { solar:'태양', internal:'지구내부', tidal:'조력', anthro:'토착종' };
+const SPHERE = {
+  geo:{ nm:'지권',  x:50, y:88, w:44, h:14 },
+  atm:{ nm:'기권',  x:50, y:20, w:40, h:13 },
+  hyd:{ nm:'수권',  x:80, y:53, w:30, h:14 },
+  bio:{ nm:'생물권', x:20, y:53, w:30, h:14 },
+};
+
+/* ---------- 도감 33종 (학습지 5-6 상호작용 표 그대로) ----------
+   f/t: 주는→받는 권 라벨 / src: 학습지 원문 문장 / trig: 발생 트리거 키       */
+const CODEX = [
+ {id:'volc',  nm:'화산 폭발',   f:'지권',t:'기권', src:'화산재·화산가스가 기권으로 방출된다'},
+ {id:'dust',  nm:'황사',       f:'지권',t:'기권', src:'지권의 미세 먼지가 대기를 타고 이동한다'},
+ {id:'burn',  nm:'화석 연료 연소',f:'지권',t:'기권', src:'지권에 저장된 탄소가 연소로 기권에 유출된다'},
+ {id:'tsun',  nm:'지진 해일',   f:'지권',t:'수권', src:'지진(쓰나미)이 수권을 뒤흔든다'},
+ {id:'grock', nm:'지권 물질 용해',f:'지권',t:'수권', src:'지권 물질이 용해되어 수권으로 유입된다'},
+ {id:'habit', nm:'서식처 제공',  f:'지권',t:'생물권',src:'지권이 생물권에 서식처를 제공한다'},
+ {id:'nutri', nm:'영양분 공급',  f:'지권',t:'생물권',src:'지권이 생물권에 영양분을 공급한다'},
+ {id:'drift', nm:'대륙 이동',    f:'지권',t:'생물권',src:'대륙 이동으로 서식처가 변경된다'},
+ {id:'weath', nm:'풍화·침식·퇴적',f:'기권',t:'지권', src:'풍화·침식·운반·퇴적(사구, 버섯바위)'},
+ {id:'rain',  nm:'강수',        f:'기권',t:'수권', src:'기권에서 수권으로 강수가 내린다'},
+ {id:'curr',  nm:'표층 해류',    f:'기권',t:'수권', src:'바람이 표층 해류를 일으킨다'},
+ {id:'surge', nm:'폭풍 해일',    f:'기권',t:'수권', src:'폭풍 해일이 해안을 덮친다'},
+ {id:'co2sup',nm:'CO₂ 제공',    f:'기권',t:'생물권',src:'기권이 광합성용 이산화 탄소를 제공한다'},
+ {id:'o2sup', nm:'산소 제공',    f:'기권',t:'생물권',src:'기권이 호흡용 산소를 제공한다'},
+ {id:'seed',  nm:'종자·포자 운반',f:'기권',t:'생물권',src:'바람이 종자·포자를 운반한다'},
+ {id:'pebble',nm:'자갈 마모',    f:'수권',t:'지권', src:'물이 자갈을 둥글게 깎는다'},
+ {id:'lime',  nm:'석회 동굴·석회암',f:'수권',t:'지권',src:'수권이 석회 동굴·석회암을 만든다'},
+ {id:'coast', nm:'해안 침식',    f:'수권',t:'지권', src:'파도가 해안을 침식한다'},
+ {id:'valley',nm:'V자곡·U자곡',  f:'수권',t:'지권', src:'물·빙하가 V자곡·U자곡을 깎는다'},
+ {id:'evap',  nm:'물의 증발',    f:'수권',t:'기권', src:'물이 증발하여 수증기가 된다'},
+ {id:'typh',  nm:'태풍',        f:'수권',t:'기권', src:'수권의 열이 태풍을 발생시킨다'},
+ {id:'release',nm:'수온 상승→CO₂ 방출',f:'수권',t:'기권',src:'수온이 상승하면 이산화 탄소가 대기로 방출된다'},
+ {id:'aquahab',nm:'수중 서식처',  f:'수권',t:'생물권',src:'수권이 수중 생물의 서식처가 된다'},
+ {id:'cellw', nm:'세포 내 물 공급',f:'수권',t:'생물권',src:'수권이 세포 내 물을 공급한다'},
+ {id:'carry', nm:'생물체 운반',   f:'수권',t:'생물권',src:'물이 생물체를 운반한다'},
+ {id:'bioweath',nm:'생물에 의한 풍화',f:'생물권',t:'지권',src:'생물에 의한 풍화·침식이 일어난다'},
+ {id:'soil',  nm:'토양 형성',    f:'생물권',t:'지권', src:'생물이 토양을 형성한다'},
+ {id:'fossil',nm:'화석 연료 생성', f:'생물권',t:'지권', src:'생물권 유기물이 화석 연료가 되어 지권에 저장된다'},
+ {id:'photo', nm:'광합성→산소',   f:'생물권',t:'기권', src:'광합성으로 산소가 기권에 방출된다'},
+ {id:'resp',  nm:'호흡→CO₂',     f:'생물권',t:'기권', src:'호흡으로 이산화 탄소가 기권에 방출된다'},
+ {id:'trans', nm:'증산 작용',    f:'생물권',t:'기권', src:'증산 작용으로 수증기가 기권에 방출된다'},
+ {id:'aquaphoto',nm:'수중 광합성', f:'생물권',t:'수권', src:'수중 광합성으로 바다에 산소가 공급된다'},
+ {id:'absorb',nm:'용해 물질 흡수', f:'생물권',t:'수권', src:'생물이 용해 물질을 흡수해 해수 성분을 바꾼다'},
+];
+
+/* ---------- 엔딩 12종 (4-4) ---------- */
+const ENDINGS = {
+  pass:    { nm:'감수 합격',   cond:'전 권(圈) 평형 유지', tag:'승인', note:'특이사항 없음. 거주 적합. 드묾.' },
+  venus:   { nm:'금성화',     cond:'⑥ 방출 폭주로 온실 폭주', tag:'반려', note:'표면 온도 초과. 대류권이 곧 지표다.' },
+  snow:    { nm:'눈덩이 지구', cond:'기권 CO₂ 고갈(②광합성 과다)', tag:'반려', note:'적도까지 결빙. 반사율 100%에 근접.' },
+  oxygen:  { nm:'대산화 사건', cond:'생물권 폭증으로 산소 급증', tag:'보류', note:'혐기성 대다수 소멸. 신원 갱신 요망.' },
+  swamp:   { nm:'늪 행성',    cond:'④ 매장 과다, 지권 포화', tag:'보류', note:'지각이 탄소로 배부르다. 저장고 만실.' },
+  lime:    { nm:'석회암 세계', cond:'⑧ 해저 퇴적 편중', tag:'보류', note:'전 지표가 탄산염. 아름답고 쓸모없음.' },
+  deadrock:{ nm:'죽은 돌덩이', cond:'생물권 전멸 후 지속', tag:'반려', note:'화학은 계속됨. 관측할 자가 없음.' },
+  acid:    { nm:'산성 바다',   cond:'⑤ 용해 편중, 수권 산성화', tag:'반려', note:'껍질을 만드는 종부터 지워진다.' },
+  drift:   { nm:'표류 행성',   cond:'수권 탄소 편중·정체', tag:'보류', note:'모든 것이 물에 잠겨 느리게 돈다.' },
+  ash:     { nm:'잿빛 지각',   cond:'⑩ 화산 분출 편중', tag:'반려', note:'내부 에너지 예산 방만 집행. 하늘이 재.' },
+  clock:   { nm:'무한 관료제', cond:'평형이나 성과 미미', tag:'보류', note:'죽지도 살지도 않음. 서류만 쌓임.' },
+  abort:   { nm:'감수 중단',   cond:'감수관이 절차를 포기함', tag:'보류', note:'감수관 본인의 근태에 문제.' },
+};
+
+/* ---------- 지질 시대 페이즈 (6-2) ---------- */
+const PHASES = [
+  // idx0 = 튜토리얼 (물의 순환)
+  { age:'튜토리얼', year:'물의 순환 점검', valves:[], newv:[], tut:true },
+  { age:'선캄브리아 시대 · 원시 지구', year:'46억 년 전', valves:[10,9,11],       newv:[10,9,11], gauges:['geo','atm'] },
+  { age:'선캄브리아 시대 · 바다 생성',  year:'40억 년 전', valves:[10,9,11,5,6,7,8], newv:[5,6,7,8], gauges:['geo','atm','hyd'] },
+  { age:'원생누대 · 생물권 등장',     year:'27억 년 전', valves:[10,9,11,5,6,7,8,2,3], newv:[2,3], gauges:['geo','atm','hyd','bio'] },
+  { age:'고생대 · 대매장',           year:'3.5억 년 전', valves:[10,9,11,5,6,7,8,2,3,4], newv:[4], gauges:['geo','atm','hyd','bio'] },
+  { age:'현세 · 산업화',            year:'서기 20세기', valves:[10,9,11,5,6,7,8,2,3,4,1], newv:[1], gauges:['geo','atm','hyd','bio'] },
+];
+
+/* =====================================================================================
+   저장(localStorage) — 도감/엔딩 영구
+   ===================================================================================== */
+const SAVE_KEY = 'carbon_audit_save_v1';
+let SAVE = { codex:{}, endings:{}, plays:0, muted:false };
+function loadSave(){ try{ const s=JSON.parse(localStorage.getItem(SAVE_KEY)); if(s) SAVE=Object.assign(SAVE,s); }catch(e){} }
+function persist(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); }catch(e){} }
+loadSave();
+
+/* =====================================================================================
+   Web Audio — 전 사운드 런타임 생성 (파일 없음)
+   ===================================================================================== */
+const AudioSys = {
+  ctx:null,
+  ensure(){ if(!this.ctx){ try{ this.ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+            if(this.ctx && this.ctx.state==='suspended') this.ctx.resume(); },
+  get muted(){ return SAVE.muted; },
+  tone(freq,dur,type='square',vol=0.14,slideTo=null){
+    if(this.muted||!this.ctx) return;
+    const t=this.ctx.currentTime, o=this.ctx.createOscillator(), g=this.ctx.createGain();
+    o.type=type; o.frequency.setValueAtTime(freq,t);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20,slideTo), t+dur);
+    g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
+    o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t+dur+0.02);
+  },
+  noise(dur,vol=0.2,lp=1200){
+    if(this.muted||!this.ctx) return;
+    const t=this.ctx.currentTime, n=Math.floor(this.ctx.sampleRate*dur);
+    const buf=this.ctx.createBuffer(1,n,this.ctx.sampleRate), d=buf.getChannelData(0);
+    for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n);
+    const src=this.ctx.createBufferSource(); src.buffer=buf;
+    const f=this.ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=lp;
+    const g=this.ctx.createGain(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    src.connect(f); f.connect(g); g.connect(this.ctx.destination); src.start(t);
+  },
+  tick(){ this.tone(1400,0.03,'square',0.05); },
+  valve(){ this.tone(880,0.05,'square',0.1); this.tone(1320,0.05,'square',0.06); },
+  blocked(){ this.tone(200,0.12,'sawtooth',0.12); },
+  stamp(){ this.tone(90,0.22,'sine',0.32,42); this.noise(0.16,0.3,900); },
+  unlock(){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>this.tone(f,0.14,'square',0.12),i*90)); },
+  chainNote(step){ this.tone(330*Math.pow(2,step/12),0.16,'square',0.14); },
+  runaway(){ this.tone(680,0.9,'sawtooth',0.2,120); this.noise(0.9,0.12,600); },
+  warn(){ this.tone(1046,0.08,'square',0.1); },
+  printer(){ // 도트 프린터 드르륵
+    if(this.muted||!this.ctx) return; let i=0; const iv=setInterval(()=>{ this.tone(1200+Math.random()*300,0.02,'square',0.05); if(++i>18) clearInterval(iv); },45);
+  },
+  ageRoll(){ let i=0; const iv=setInterval(()=>{ this.tone(600+i*40,0.03,'square',0.06); if(++i>10) clearInterval(iv); },50); }
+};
+
+/* =====================================================================================
+   유틸 / DOM
+   ===================================================================================== */
+const $ = s=>document.querySelector(s);
+const $$ = s=>document.querySelectorAll(s);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+function vibrate(ms){ try{ if(navigator.vibrate && !SAVE.muted) navigator.vibrate(ms); }catch(e){} }
+function showScreen(id){ $$('.screen').forEach(s=>s.classList.remove('active')); $('#'+id).classList.add('active'); }
+function toast(html,ms=2200){ const t=$('#toast'); t.innerHTML=html; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),ms); }
+function screenShake(hard){ const a=$('#app'); a.classList.remove('shake','shake-hard'); void a.offsetWidth; a.classList.add(hard?'shake-hard':'shake'); }
+
+/* =====================================================================================
+   게임 상태
+   ===================================================================================== */
+let G = null;
+function newGame(fromPhase){
+  G = {
+    phase: fromPhase||1,
+    tick: 0,
+    C: Object.assign({}, CFG.start),          // 권별 탄소
+    valveLv: {},                               // 밸브 레벨 0/1/2
+    buriedTotal: 0,                            // ④ 로 매장한 누적(플레이어 재산)
+    burnedTotal: 0,                            // ① 로 태운 누적
+    score: 0,
+    waterTemp: CFG.tempBase,
+    running: false,
+    paused: false,
+    phaseTicks: 0,                             // 이 페이즈에서 경과 틱
+    pendingEvent: null,                        // 예고된 랜덤이벤트 {ticksLeft, ev}
+    crisisDone: {},                            // 페이즈별 결단 1회
+    decisions: [],                             // 결단 기록(보고서용)
+    newCodexThisRun: [],
+    bioLethalStreak: 0,
+    chainActive: false,
+    chainArmed: true,
+    over: false,
+    dominant: {},                              // 밸브 사용량 누적(엔딩 판정)
+    startPhaseSnapshot: null,
+    ended: null,
+  };
+  for(const k in VALVES) G.valveLv[k]=0;
+  applyPhase(true);
+}
+function applyPhase(initial){
+  const p = PHASES[G.phase];
+  G.phaseTicks = 0;
+  // 밸브 잠금/해금
+  for(const k in VALVES){
+    const unlocked = p.valves.includes(Number(k));
+    if(!unlocked) G.valveLv[k]=0;
+  }
+  G.startPhaseSnapshot = { C:Object.assign({},G.C), buried:G.buriedTotal, burned:G.burnedTotal, score:G.score };
+}
+
+/* =====================================================================================
+   지도 렌더 (SVG)
+   ===================================================================================== */
+function buildMap(){
+  const map=$('#map'); map.innerHTML='';
+  const NS='http://www.w3.org/2000/svg';
+  const el=(t,a)=>{ const e=document.createElementNS(NS,t); for(const k in a) e.setAttribute(k,a[k]); return e; };
+  // 권 박스
+  for(const key in SPHERE){ const s=SPHERE[key];
+    map.appendChild(el('rect',{class:'sphereBox',x:s.x-s.w/2,y:s.y-s.h/2,width:s.w,height:s.h,rx:1,'data-sph':key}));
+    const lbl=el('text',{class:'sphereLbl',x:s.x,y:s.y-1.5}); lbl.textContent=s.nm; map.appendChild(lbl);
+    const amt=el('text',{class:'sphereAmt',x:s.x,y:s.y+3,id:'amt_'+key}); amt.textContent=''; map.appendChild(amt);
+  }
+  // 흐름 경로 + 밸브 노드
+  for(const k in VALVES){ const v=VALVES[k];
+    const from=SPHERE[v.from]||{x:v.x,y:v.y+8}, to=v.mantle?{x:v.x,y:v.y+6}:SPHERE[v.to];
+    const path=el('path',{class:'flowpath',id:'path_'+k,
+      d:`M ${from.x} ${from.y} Q ${v.x} ${v.y} ${to.x} ${to.y}`});
+    map.appendChild(path);
+    const g=el('g',{class:'valve',id:'valve_'+k,'data-v':k});
+    g.appendChild(el('circle',{class:'vc',cx:v.x,cy:v.y,r:3.4}));
+    const t=el('text',{class:'vn',x:v.x,y:v.y}); t.textContent=v.sym; g.appendChild(t);
+    const st=el('text',{class:'vstate',x:v.x,y:v.y+5.4,id:'vst_'+k}); g.appendChild(st);
+    g.addEventListener('click',()=>tapValve(k));
+    map.appendChild(g);
+  }
+}
+
+/* =====================================================================================
+   밸브 조작
+   ===================================================================================== */
+function activeCount(){ let n=0; for(const k in G.valveLv) if(G.valveLv[k]>0) n++; return n; }
+function tapValve(k){
+  if(!G || G.over) return;
+  const p=PHASES[G.phase];
+  if(!p.valves.includes(Number(k))){ AudioSys.blocked(); toast('아직 해금되지 않은 경로'); return; }
+  const cur=G.valveLv[k];
+  const tokenMax=CFG.tokens[G.phase];
+  if(cur===0 && activeCount()>=tokenMax){ AudioSys.blocked(); toast('<span class="amber">감수 권한 토큰 부족</span><br>다른 밸브를 먼저 닫으세요'); vibrate(30); return; }
+  G.valveLv[k]=(cur+1)%3;
+  AudioSys.valve(); vibrate(12);
+  const g=$('#valve_'+k); g.classList.remove('spin'); void g.offsetWidth; g.classList.add('spin');
+  // 밸브를 열면 관련 도감 후보 트리거 (해당 현상이 '처음 발생')
+  if(G.valveLv[k]>0) triggerValveCodex(Number(k));
+  renderValves(); renderTokens();
+}
+const VALVE_CODEX = { 10:'volc', 9:'grock', 4:'fossil', 2:'photo', 3:'resp', 5:'absorb', 6:'release', 7:'lime', 8:'lime', 1:'burn', 11:'soil' };
+function triggerValveCodex(k){ const id=VALVE_CODEX[k]; if(id) unlockCodex(id); }
+
+function renderValves(){
+  const p=PHASES[G.phase];
+  for(const k in VALVES){
+    const g=$('#valve_'+k), lv=G.valveLv[k];
+    const unlocked=p.valves.includes(Number(k));
+    g.classList.toggle('locked',!unlocked);
+    g.classList.toggle('lv1',lv===1); g.classList.toggle('lv2',lv===2);
+    $('#vst_'+k).textContent = !unlocked?'잠금':(lv===0?'닫힘':lv===1?'보통':'활짝');
+    // 경로 점등
+    const path=$('#path_'+k);
+    path.classList.toggle('lit', lv>0 && !path.classList.contains('chain'));
+  }
+}
+function renderTokens(){
+  const max=CFG.tokens[G.phase];
+  $('#tokLine').innerHTML = G.phase===0? '튜토리얼 — 자유 조작' :
+    `감수 권한 토큰: <b class="${activeCount()>=max?'amber':''}">${activeCount()} / ${max}</b> · 탭하여 닫힘→보통→활짝`;
+}
+
+/* =====================================================================================
+   HUD 렌더
+   ===================================================================================== */
+let scoreDisp=0;
+function renderHUD(){
+  const p=PHASES[G.phase];
+  $('#ageName').textContent=p.age;
+  $('#tickLbl').textContent='틱 '+G.tick;
+  // 게이지
+  const gs=$('#gauges'); const shown = p.tut? ['atm','hyd','geo'] : (p.gauges||['geo','atm','hyd','bio']);
+  gs.innerHTML='';
+  const names={geo:'지권',atm:'기권',hyd:'수권',bio:'생물권'};
+  shown.forEach(key=>{
+    const cap=CFG.cap[key], val=G.C[key], frac=clamp(val/cap,0,1);
+    let cls='gauge';
+    if(key==='atm'){ if(val>=CFG.atmCrit) cls+=' crit pulse'; else if(val>=CFG.atmWarn) cls+=' warn'; }
+    if(key==='bio' && G.phase>=3 && val<180) cls+=' crit pulse';
+    const d=document.createElement('div'); d.className=cls;
+    d.innerHTML=`<div class="lab"><span>${names[key]}</span><span class="dim">${key==='geo'?'99.9%':''}</span></div>
+      <div class="barwrap"><div class="bar" style="width:${(frac*100).toFixed(1)}%"></div></div>
+      <div class="val">${fmt(val)}</div>`;
+    gs.appendChild(d);
+  });
+  // 에너지 예산
+  const er=$('#energyRow'); er.innerHTML='';
+  const use=energyUse();
+  ['solar','internal','tidal'].forEach(e=>{
+    const cap=CFG.energy[e], used=use[e]||0;
+    const b=document.createElement('span'); b.className='ebadge';
+    const over = used>cap;
+    b.innerHTML=`${ENAME[e]} <b class="${over?'red':''}">${Math.round(used)}/${cap}</b>`;
+    er.appendChild(b);
+  });
+  // 매장/연소 재산
+  $('#buriedNum').textContent=fmt(G.buriedTotal);
+  $('#burnedNum').textContent=fmt(G.burnedTotal);
+  // 지도 위 권별 수치
+  for(const key in SPHERE){ const t=$('#amt_'+key); if(t) t.textContent=fmt(G.C[key]); }
+  // 수온 정보 배지 (임계 근접시 경고)
+}
+function energyUse(){
+  const u={solar:0,internal:0,tidal:0};
+  for(const k in VALVES){ const v=VALVES[k], lv=G.valveLv[k]; if(lv>0 && v.e!=='anthro'){ u[v.e]+= v.base*(lv===2?CFG.wideMul:1)*0.5; } }
+  return u;
+}
+
+/* =====================================================================================
+   숫자 즙
+   ===================================================================================== */
+function popNumber(sphereKey, delta){
+  if(Math.abs(delta)<0.5) return;
+  const s=SPHERE[sphereKey]; if(!s) return;
+  const wrap=$('#fx'), rect=$('#mapWrap').getBoundingClientRect();
+  const el=document.createElement('div'); el.className='floatnum';
+  el.style.left=(s.x/100*rect.width)+'px'; el.style.top=(s.y/108*rect.height)+'px';
+  el.style.color = delta>0? 'var(--grn)':'var(--red)';
+  el.textContent=(delta>0?'+':'')+Math.round(delta);
+  wrap.appendChild(el); setTimeout(()=>el.remove(),900);
+}
+
+/* =====================================================================================
+   틱 엔진 — 심장
+   ===================================================================================== */
+let tickTimer=null;
+function startLoop(){ stopLoop(); G.running=true; tickTimer=setInterval(()=>{ if(!G.paused && !G.over) doTick(); }, CFG.tickMs); }
+function stopLoop(){ if(tickTimer){ clearInterval(tickTimer); tickTimer=null; } G.running=false; }
+
+function moveCarbon(from,to,amt){
+  amt=Math.min(amt, G.C[from]);
+  if(amt<=0) return 0;
+  G.C[from]-=amt; if(to && to!==from) G.C[to]+=amt; else if(from==='geo'){/* mantle: 지권내 이동, 표시상 소량 감소로 표현 */ G.C.geo+=amt; }
+  return amt;
+}
+
+function doTick(){
+  if(G.over) return;
+  G.tick++; G.phaseTicks++; AudioSys.tick();
+  const before=Object.assign({},G.C);
+
+  // ---- 에너지 예산 계산 (틱당) : 초과분은 유량 스케일 다운 ----
+  const budgetLeft={solar:CFG.energy.solar,internal:CFG.energy.internal,tidal:CFG.energy.tidal};
+
+  // ---- 밸브 유량 적용 ----
+  // 활성 밸브 목록 (우선순위: 낮은 번호부터)
+  const order=Object.keys(VALVES).map(Number).sort((a,b)=>a-b);
+  for(const k of order){
+    const v=VALVES[k], lv=G.valveLv[k]; if(lv<=0) continue;
+    let flow=v.base*(lv===2?CFG.wideMul:1);
+    // 에너지 제약 (anthro=토착종은 행성 예산 밖)
+    if(v.e!=='anthro'){
+      const cost=flow*0.5;
+      if(budgetLeft[v.e]<=0){ continue; }
+      if(cost>budgetLeft[v.e]){ flow*=budgetLeft[v.e]/cost; budgetLeft[v.e]=0; }
+      else budgetLeft[v.e]-=cost;
+    }
+    // 광합성은 기권 CO2가 있어야, 호흡은 생물권 탄소가 있어야
+    const moved=moveCarbon(v.from, v.mantle?'geo':v.to, flow);
+    G.dominant[k]=(G.dominant[k]||0)+moved;
+    // 재산 회계: ④ 매장 / ① 연소
+    if(k===4){ G.buriedTotal+=moved; G.score+=Math.round(moved*1.2); popScore(); }
+    if(k===1){ G.burnedTotal+=moved; G.score-=Math.round(moved*1.4); popScore(); }
+  }
+
+  // ---- 파생: 수온 = f(기권 CO2) ----
+  G.waterTemp = CFG.tempBase + CFG.tempPerAtm*(G.C.atm - CFG.atmRef);
+
+  // ---- ★ 피드백 루프: 수온↑ → 용해도↓ → ⑥방출 자동 가속 (수권→기권) ----
+  if(G.C.hyd>0 && G.waterTemp>CFG.feedbackTemp && G.phase>=2){
+    const over=G.waterTemp-CFG.feedbackTemp;
+    const extra=Math.min(G.C.hyd, over*CFG.releaseGain);
+    moveCarbon('hyd','atm',extra);   // 피드백 방출은 매 틱 계속 진행 (손 놓으면 혼자 굴러감)
+    G.dominant[6]=(G.dominant[6]||0)+extra;
+    unlockCodex('release');
+    // 폭주 자동정지 연쇄: 임계 진입 순간 1회만 (재무장은 루프가 끊긴 뒤)
+    if(G.waterTemp>CFG.runawayTemp && G.chainArmed && !G.chainActive){ triggerChain(); }
+    // 붉은 경보 상시: 폭주 중이면 지도를 붉게
+    $('#mapWrap').classList.toggle('glitch', G.waterTemp>CFG.runawayTemp && !G.chainActive);
+  } else {
+    G.chainArmed=true;               // 수온이 정상으로 돌아오면 다시 무장(재발 시 또 경고)
+    $('#mapWrap').classList.remove('glitch');
+  }
+
+  // ---- 생물권 동역학 ----
+  if(G.phase>=3){
+    // 광합성/호흡이 열려있지 않아도 극한 환경이면 생물권 스트레스
+    if(G.C.atm>CFG.bioLethalAtm){ G.bioLethalStreak++; G.C.bio=Math.max(0,G.C.bio-40*(1+G.bioLethalStreak*0.3)); }
+    else G.bioLethalStreak=Math.max(0,G.bioLethalStreak-1);
+    if(G.C.atm<160 && G.C.bio>0){ G.C.bio=Math.max(0,G.C.bio-25); } // 광합성 원료 고갈
+  }
+
+  // 게이지 상한 처리 (넘치면 손실 대신 클램프 — 지권 제외 폭주 방지)
+  for(const key in G.C){ if(key!=='geo') G.C[key]=Math.max(0,Math.min(CFG.cap[key],G.C[key])); }
+
+  // ---- 숫자 즙 ----
+  for(const key in SPHERE){ popNumber(key, G.C[key]-before[key]); }
+
+  // ---- 랜덤 이벤트 진행/예고 ----
+  handleEvents();
+
+  // ---- 결단의 순간 ----
+  maybeCrisis();
+
+  // ---- 게임오버 판정 ----
+  checkGameOver();
+
+  renderHUD(); renderValves();
+
+  // 임계 근접 경고음
+  if(G.C.atm>=CFG.atmWarn && G.tick%2===0) AudioSys.warn();
+}
+
+let scoreTargetRAF=null;
+function popScore(){ /* 점수는 보고서/최종에 사용, 별도 롤 표시는 매장/연소 숫자로 대체 */ }
+
+/* =====================================================================================
+   랜덤 이벤트 (반드시 예고제, 5-6 표에서만)
+   ===================================================================================== */
+const EVENT_DECK = [
+  {codex:'volc', nm:'화산 분출', dir:'지권→기권', apply:()=>{ moveCarbon('geo','atm',110); }, warn:'crit'},
+  {codex:'typh', nm:'태풍',     dir:'수권→기권', apply:()=>{ moveCarbon('hyd','atm',60); }},
+  {codex:'dust', nm:'황사',     dir:'지권→기권', apply:()=>{ moveCarbon('geo','atm',30); }},
+  {codex:'tsun', nm:'지진 해일', dir:'지권→수권', apply:()=>{ moveCarbon('geo','hyd',70); }},
+  {codex:'rain', nm:'강수',     dir:'기권→수권', apply:()=>{ moveCarbon('atm','hyd',50); }},
+  {codex:'surge',nm:'폭풍 해일', dir:'기권→수권', apply:()=>{ moveCarbon('atm','hyd',40); }},
+  {codex:'weath',nm:'풍화·침식', dir:'기권→지권', apply:()=>{ moveCarbon('atm','geo',35); }},
+  {codex:'coast',nm:'해안 침식', dir:'수권→지권', apply:()=>{ moveCarbon('hyd','geo',30); }},
+  {codex:'evap', nm:'대증발',    dir:'수권→기권', apply:()=>{ moveCarbon('hyd','atm',45); }},
+  {codex:'photo',nm:'광합성 대발생',dir:'기권→생물권',apply:()=>{ if(G.phase>=3){ moveCarbon('atm','bio',70);} }},
+  {codex:'resp', nm:'호흡 급증',  dir:'생물권→기권', apply:()=>{ if(G.phase>=3){ moveCarbon('bio','atm',50);} }},
+  {codex:'fossil',nm:'대량 매장', dir:'생물권→지권', apply:()=>{ if(G.phase>=4){ const m=moveCarbon('bio','geo',60); G.buriedTotal+=m; G.score+=Math.round(m); } }},
+];
+function pickEvent(){
+  // 페이즈에 맞는 것만
+  const valid=EVENT_DECK.filter(e=>{
+    if(e.codex==='photo'||e.codex==='resp') return G.phase>=3;
+    if(e.codex==='fossil') return G.phase>=4;
+    if(['typh','rain','surge','evap','coast'].includes(e.codex)) return G.phase>=2;
+    return true;
+  });
+  return valid[Math.floor(Math.random()*valid.length)];
+}
+function handleEvents(){
+  if(G.pendingEvent){
+    G.pendingEvent.ticksLeft--;
+    const e=G.pendingEvent.ev;
+    if(G.pendingEvent.ticksLeft<=0){
+      // 발동
+      $('#warnBanner').classList.remove('show');
+      e.apply(); unlockCodex(e.codex);
+      screenShake(false); AudioSys.warn();
+      toast(`<span class="amber">이벤트 발생</span> ${e.nm} <span class="dim">[${e.dir}]</span>`);
+      G.pendingEvent=null;
+    } else {
+      const b=$('#warnBanner'); b.className='warnBanner show'+(e.warn==='crit'?' crit':'');
+      b.classList.add('show'); if(e.warn==='crit') b.classList.add('crit');
+      b.innerHTML=`⚠ ${G.pendingEvent.ticksLeft}틱 후 ${e.nm} <span class="small">[${e.dir}]</span>`;
+      b.style.display='block';
+    }
+    return;
+  }
+  // 예고 시작 (튜토리얼 제외, 확률)
+  if(G.phase>=1 && G.phaseTicks>2 && Math.random()<0.16){
+    G.pendingEvent={ ev:pickEvent(), ticksLeft:3 };
+  }
+}
+
+/* =====================================================================================
+   결단의 순간 (Crisis Decision) — 자동정지 + 도장 확정
+   ===================================================================================== */
+const CRISES = {
+  1:{ title:'⚠ 초대형 화산 분출 임박  [지권→기권]',
+      desc:'맨틀 압력이 한계다. 감수관은 두 서류 중 하나에 도장을 찍어야 한다.',
+      a:{t:'A) 방출 허용 — 기권 CO₂ +대량', run:()=>{ moveCarbon('geo','atm',160); }, log:'화산 방출 허용'},
+      b:{t:'B) ⑪ 맨틀 하강 강제 — 지구 내부 에너지 예산 고갈', run:()=>{ CFG.energy.internal=Math.max(4,CFG.energy.internal-6); }, log:'내부 에너지 소진'} },
+  2:{ title:'⚠ 원시 바다 산성화 조짐  [기권→수권]',
+      desc:'⑤ 용해가 과하면 수권이 산을 머금는다. 어느 쪽에 도장을 찍겠는가.',
+      a:{t:'A) 용해 방치 — 수권 탄소 급증, 산성화 위험', run:()=>{ moveCarbon('atm','hyd',120); }, log:'용해 방치'},
+      b:{t:'B) 강제 방출 — 기권 CO₂ 되돌림, 온실 부담', run:()=>{ moveCarbon('hyd','atm',110); }, log:'강제 방출'} },
+  3:{ title:'⚠ 산소 급증 — 혐기성 생물권 위기  [생물권→기권]',
+      desc:'광합성이 폭주하면 대기가 뒤집힌다. 감수 판단 요망.',
+      a:{t:'A) 광합성 유지 — 대산화 위험 감수', run:()=>{ if(G.phase>=3) moveCarbon('atm','bio',140); }, log:'광합성 유지'},
+      b:{t:'B) 호흡 강제 — 생물권 탄소 반환, 성장 둔화', run:()=>{ if(G.phase>=3) moveCarbon('bio','atm',90); }, log:'호흡 강제'} },
+  4:{ title:'⚠ 대매장 기회 — 지권이 부른다  [생물권→지권]',
+      desc:'지금 묻으면 재산이 된다. 그러나 생물권이 야윈다.',
+      a:{t:'A) 대량 매장 — 매장량 급증(점수↑), 생물권 감소', run:()=>{ const m=moveCarbon('bio','geo',180); G.buriedTotal+=m; G.score+=Math.round(m*1.3); }, log:'대량 매장'},
+      b:{t:'B) 보류 — 생물권 보전, 재산 기회 상실', run:()=>{}, log:'매장 보류'} },
+  5:{ title:'⚠ 토착종 연소 급증 — 재산 증발  [지권→기권]',
+      desc:'당신이 15시대에 걸쳐 매장한 탄소가 30초 만에 대기로 오른다. 감수관은 개입할 수 있다.',
+      a:{t:'A) 연소 방치 — 매장 재산 대량 소각', run:()=>{ const m=moveCarbon('geo','atm',200); G.burnedTotal+=m; G.score-=Math.round(m*1.5); }, log:'연소 방치'},
+      b:{t:'B) 강제 규제 — 조력 예산 소진하여 억제', run:()=>{ CFG.energy.tidal=Math.max(2,CFG.energy.tidal-3); moveCarbon('atm','hyd',60); }, log:'연소 규제'} },
+};
+let crisisTimer=null;
+function maybeCrisis(){
+  if(G.phase<1 || G.crisisDone[G.phase]) return;
+  const trigTick = 4; // 페이즈 진입 후 4틱쯤
+  if(G.phaseTicks===trigTick && CRISES[G.phase]) openCrisis(CRISES[G.phase]);
+}
+function openCrisis(c){
+  G.crisisDone[G.phase]=true; G.paused=true;
+  $('#crisisTitle').textContent=c.title; $('#crisisDesc').textContent=c.desc;
+  $('#crisisA').textContent=c.a.t; $('#crisisB').textContent=c.b.t;
+  $('#crisisOv').classList.add('show');
+  AudioSys.warn();
+  let n=8; $('#crisisCount').textContent=n;
+  clearInterval(crisisTimer);
+  crisisTimer=setInterval(()=>{ n--; $('#crisisCount').textContent=n; AudioSys.tick();
+    if(n<=0){ clearInterval(crisisTimer); chooseCrisis(c, Math.random()<0.5?'a':'b', true); } },1000);
+  $('#crisisA').onclick=()=>chooseCrisis(c,'a');
+  $('#crisisB').onclick=()=>chooseCrisis(c,'b');
+}
+function chooseCrisis(c,which,timeout){
+  clearInterval(crisisTimer);
+  const opt=c[which];
+  $('#crisisOv').classList.remove('show');
+  const tag = which==='a'?'승인':'보류';
+  doStamp(tag, ()=>{
+    opt.run();
+    G.decisions.push({title:c.title.replace('⚠ ','').split('  ')[0], choice:opt.log, timeout:!!timeout});
+    G.paused=false; renderHUD(); renderValves();
+  });
+}
+
+/* =====================================================================================
+   ★ 피드백 루프 자동정지 + 연쇄 발광 (3-2)
+   ===================================================================================== */
+function closeAllOverlays(){
+  clearInterval(crisisTimer);
+  ['#chainOv','#crisisOv','#objOv','#menuOv'].forEach(s=>$(s).classList.remove('show'));
+  $('#ageCard').classList.remove('show');
+  $('#mapWrap').classList.remove('glitch');
+}
+function triggerChain(){
+  if(G.over) return;
+  G.chainActive=true; G.chainArmed=false; G.paused=true;
+  const steps=[
+    {path:1, txt:'① 화석 연료 연소 / 화산 → 기권 CO₂ 상승'},
+    {path:5, txt:'→ 온실효과 → 수온 상승'},
+    {path:6, txt:'→ 용해도 감소 → ⑥ 방출 가동 (수권→기권)'},
+    {path:10,txt:'→ 기권 CO₂ 재상승 [양의 피드백]'},
+  ];
+  $('#chainOv').classList.add('show');
+  const desc=$('#chainDesc'); desc.textContent='';
+  $('#mapWrap').classList.add('glitch');
+  let i=0;
+  const run=()=>{
+    if(i>=steps.length){
+      $('#mapWrap').classList.remove('glitch');
+      chainPop(G.waterTemp>CFG.runawayTemp?'폭주':(i)+'연쇄');
+      AudioSys.runaway(); vibrate([40,30,80]);
+      return;
+    }
+    const s=steps[i];
+    const path=$('#path_'+s.path); if(path){ path.classList.add('chain'); }
+    AudioSys.chainNote(i*2); vibrate(20);
+    desc.textContent += (i>0?'\n':'')+'  '+s.txt;
+    if(i>=1) chainPop((i+1)+'연쇄');
+    screenShake(i>=2);
+    i++;
+    setTimeout(run, 300);
+  };
+  run();
+}
+function chainPop(txt){
+  const wrap=$('#fx'); const el=document.createElement('div'); el.className='chainpop'; el.textContent=txt;
+  wrap.appendChild(el); setTimeout(()=>el.remove(),700);
+  $('#mapWrap').style.boxShadow='inset 0 0 40px rgba(255,59,48,0.5)';
+  setTimeout(()=>{ $('#mapWrap').style.boxShadow=''; },600);
+}
+$('#chainResume').onclick=()=>{
+  doStamp('감점', ()=>{
+    $('#chainOv').classList.remove('show');
+    // 연쇄 경로 리셋 (지속 조건이면 다음 틱 다시 점등)
+    for(const k in VALVES) $('#path_'+k).classList.remove('chain');
+    G.chainActive=false; G.paused=false;
+  });
+};
+
+/* =====================================================================================
+   도감 해금
+   ===================================================================================== */
+function codexCount(){ return Object.keys(SAVE.codex).length; }
+function unlockCodex(id){
+  if(SAVE.codex[id]) return;
+  const item=CODEX.find(c=>c.id===id); if(!item) return;
+  SAVE.codex[id]=true; persist();
+  if(G) G.newCodexThisRun.push(id);
+  // 화면 정지 0.5초 + 팡파레 + 도장
+  const wasPaused = G? G.paused : true;
+  if(G) G.paused=true;
+  AudioSys.unlock(); vibrate([15,20,15]);
+  toast(`<div class="amber">✦ 신규 관측 기록</div><div style="font-size:14px">${item.nm} <span class="dim">[${item.f} → ${item.t}]</span></div><div class="dim">도감 ${codexCount()} / ${CODEX.length}</div>`, 2600);
+  screenShake(false);
+  updateCdxCount();
+  setTimeout(()=>{ if(G && !G.over && !G.chainActive && !$('#crisisOv').classList.contains('show')) G.paused=wasPaused; },500);
+}
+function updateCdxCount(){ const e=$('#cdxCount'); if(e) e.textContent=codexCount()+'/'+CODEX.length; }
+
+/* =====================================================================================
+   도장 (핵심 촉각 동사)
+   ===================================================================================== */
+const STAMP_COLOR={ '승인':'var(--grn)', '반려':'var(--red)', '보류':'var(--amber)', '감점':'var(--red)', '인가':'var(--grn)' };
+function doStamp(tag, done){
+  const layer=$('#stampLayer'), mark=$('#stampMark');
+  const col=STAMP_COLOR[tag]||'var(--grn)';
+  mark.style.color=col;
+  mark.innerHTML=`<svg width="180" height="180" viewBox="0 0 180 180">
+    <circle cx="90" cy="90" r="78" fill="none" stroke="currentColor" stroke-width="6"/>
+    <circle cx="90" cy="90" r="66" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text x="90" y="82" text-anchor="middle" font-family="Galmuri11,monospace" font-size="46" fill="currentColor">${tag}</text>
+    <text x="90" y="120" text-anchor="middle" font-family="Galmuri11,monospace" font-size="13" fill="currentColor">監修官</text>
+  </svg>`;
+  layer.classList.add('show'); mark.classList.remove('slam'); void mark.offsetWidth; mark.classList.add('slam');
+  // 손맛: 흔들림 + 저음 쿵 + 진동 + 잉크
+  setTimeout(()=>{ screenShake(true); AudioSys.stamp(); vibrate([50,20,30]); }, 180);
+  setTimeout(()=>{ layer.classList.remove('show'); if(done) done(); }, 900);
+}
+
+/* =====================================================================================
+   시대 종료 → 정산 → 다음 시대
+   ===================================================================================== */
+function advancePhase(){
+  if(G.over) return;
+  if(G.phase>=PHASES.length-1){ // 마지막 페이즈 종료 → 최종 감수
+    finishGame(judgeEnding());
+    return;
+  }
+  G.paused=true;
+  // 정산 도장
+  doStamp('승인', ()=>{
+    G.phase++;
+    applyPhase();
+    // 나이 카운터 인터스티셜
+    showAgeCard(PHASES[G.phase], ()=>{
+      // 새 밸브 해금 팡파레
+      const nv=PHASES[G.phase].newv;
+      if(nv && nv.length){ AudioSys.unlock(); toast('<span class="amber">신규 밸브 해금</span><br>'+nv.map(k=>VALVES[k].sym+' '+VALVES[k].name).join(' · ')); }
+      G.paused=false; renderHUD(); renderValves(); renderTokens(); updateObjective();
+    });
+  });
+}
+function showAgeCard(p, done){
+  AudioSys.ageRoll();
+  const card=$('#ageCard'); $('#ageBig').textContent=p.age.split(' · ').pop(); $('#ageYear').textContent=p.year;
+  card.classList.add('show');
+  const close=()=>{ card.classList.remove('show'); card.removeEventListener('click',close); done&&done(); };
+  card.addEventListener('click',close);
+  setTimeout(()=>{ if(card.classList.contains('show')) close(); }, 3500);
+}
+
+/* =====================================================================================
+   튜토리얼 (물의 순환) — 짧게
+   ===================================================================================== */
+let tutState=null;
+function startTutorial(){
+  G=null; showScreen('game');
+  // 튜토리얼 전용 미니 상태: 대기/바다/육지 유입=유출 맞추기
+  tutState={ atmIn:0, seaIn:0, landIn:0, done:false };
+  G={ phase:0, tick:0, C:{geo:0,atm:0,hyd:0,bio:0}, valveLv:{}, buriedTotal:0, burnedTotal:0, over:false, paused:false, decisions:[], newCodexThisRun:[], dominant:{} };
+  for(const k in VALVES) G.valveLv[k]=0;
+  buildMap();
+  $('#ageName').textContent='튜토리얼 · 물의 순환';
+  $('#gauges').innerHTML='';
+  $('#energyRow').innerHTML='';
+  $('#buriedLine').style.display='none';
+  $('#tokLine').textContent='물의 순환: 세 권의 유입 합계 = 유출 합계 를 맞추면 통과';
+  $('#advanceBtn').textContent='▸ 평형 확인';
+  // 지도 대신 간단 안내 오버레이
+  showTutorialPanel();
+}
+function showTutorialPanel(){
+  const mapWrap=$('#mapWrap');
+  $('#map').style.display='none'; $('#warnBanner').classList.remove('show');
+  let panel=$('#tutPanel');
+  if(!panel){ panel=document.createElement('div'); panel.id='tutPanel';
+    panel.style.cssText='position:absolute;inset:0;padding:12px;overflow-y:auto;font-size:13px;';
+    mapWrap.appendChild(panel);
+  }
+  // 5-8 수치. 이미 정답 세팅이 되어있고, 학생은 '평형'을 눈으로 확인 후 도장.
+  panel.innerHTML=`
+   <div class="amber" style="font-size:14px;margin-bottom:6px;">감수 사전 점검 — 물의 순환 (단위 ×1000 km³)</div>
+   <div class="small dim" style="margin-bottom:8px;">각 권은 <b>얻은 양 = 잃은 양</b>의 평형 상태다. 지구 전체 물의 양은 변하지 않는다.</div>
+   <div class="box" style="margin-bottom:6px;">
+     <b>대기</b><br>유입: 바다증발 320 + 육지증발 60 = <b class="amber">380</b><br>
+     유출: 바다강수 284 + 육지강수 96 = <b class="amber">380</b> <span class="grn">✓ 평형</span></div>
+   <div class="box" style="margin-bottom:6px;">
+     <b>바다</b><br>유입: 강수 284 + 육지유입 36 = <b class="amber">320</b><br>
+     유출: 증발 320 = <b class="amber">320</b> <span class="grn">✓ 평형</span></div>
+   <div class="box" style="margin-bottom:6px;">
+     <b>육지</b><br>유입: 강수 96 = <b class="amber">96</b><br>
+     유출: 증발 60 + 바다유출 36 = <b class="amber">96</b> <span class="grn">✓ 평형</span></div>
+   <div class="small" style="margin-top:8px;">세 권 모두 유입=유출. <b>밸브 조작 → 도장 확정</b>의 순서를 익혔다.<br>아래 <b>[평형 확인]</b>에 도장을 찍어라.</div>
+  `;
+}
+function tutorialPass(){
+  doStamp('인가', ()=>{
+    toast('<span class="amber">✦ 수습 감수관 인가</span><br>본편 감수를 개시합니다');
+    setTimeout(()=>startMainGame(), 1200);
+  });
+}
+
+/* =====================================================================================
+   본편 시작
+   ===================================================================================== */
+function startMainGame(){
+  const panel=$('#tutPanel'); if(panel) panel.remove();
+  $('#map').style.display='block';
+  $('#buriedLine').style.display='flex';
+  $('#advanceBtn').textContent='▸ 시대 종료';
+  newGame(1);
+  buildMap();
+  renderHUD(); renderValves(); renderTokens(); updateObjective(); updateCdxCount();
+  showScreen('game');
+  showAgeCard(PHASES[1], ()=>{ toast('<span class="amber">밸브 해금</span><br>⑩ 화산분출 · ⑨ 해저화산 · ⑪ 맨틀하강'); startLoop(); });
+}
+
+/* =====================================================================================
+   게임오버 & 엔딩 판정
+   ===================================================================================== */
+function checkGameOver(){
+  if(G.over) return;
+  if(G.C.atm>=CFG.atmGameOver){ endDeath('venus'); return; }
+  if(G.C.atm<=CFG.atmSnowball){ endDeath('snow'); return; }
+  if(G.phase>=3 && G.C.bio<=0){ endDeath('deadrock'); return; }
+}
+function endDeath(kind){
+  G.over=true; G.chainActive=false; stopLoop(); G.paused=true;
+  closeAllOverlays();
+  printReport(kind, true);
+}
+function judgeEnding(){
+  // 우선순위 판정 (생존 완주 시)
+  const atm=G.C.atm, bio=G.C.bio, hyd=G.C.hyd, geo=G.C.geo;
+  if(bio>=CFG.cap.bio*CFG.bioBloomFrac) return 'oxygen';
+  if(geo>=CFG.start.geo*CFG.geoSatFrac && G.buriedTotal>1500) return 'swamp';
+  if(hyd>=CFG.cap.hyd*0.85 && (G.dominant[8]||0)>(G.dominant[6]||0)) return 'lime';
+  if(hyd>=CFG.cap.hyd*0.75 && (G.dominant[5]||0)>(G.dominant[6]||0)) return 'acid';
+  if((G.dominant[10]||0) > 1200) return 'ash';
+  if(bio<=0) return 'deadrock';
+  // 평형 판정
+  const balanced = atm>CFG.atmSnowball*2 && atm<CFG.atmWarn && bio>300;
+  if(balanced && G.score>800) return 'pass';
+  if(balanced) return 'clock';
+  if(hyd>geo*0.005 && atm<CFG.atmWarn) return 'drift';
+  return 'clock';
+}
+
+/* =====================================================================================
+   보고서 (도트 프린터 출력)
+   ===================================================================================== */
+function buildDeathTrace(kind){
+  // 사인 역추적 (연쇄)
+  const L=[];
+  L.push('> 사인 분석 중...');
+  if(kind==='venus'){
+    L.push('> ① 화석 연료 연소 / ⑩ 화산: 활짝 유지');
+    L.push('> → 기권 CO₂ '+ (G.C.atm/CFG.atmRef).toFixed(1) +'배');
+    L.push('> → 수온 +'+(G.waterTemp-CFG.tempBase).toFixed(0)+'°C');
+    L.push('> → 용해도 감소 → ⑥ 방출 폭주');
+    L.push('> → 기권 CO₂ 임계 초과 [폭주 확인]');
+    L.push('> → 생물권 붕괴');
+    L.push('>');
+    L.push('> 결론: 감수 불가.        [ 반려 ]');
+  } else if(kind==='snow'){
+    L.push('> ② 광합성 / ⑤ 용해 과다');
+    L.push('> → 기권 CO₂ 고갈 ('+fmt(G.C.atm)+')');
+    L.push('> → 온실효과 소멸 → 수온 급강하');
+    L.push('> → 적도까지 결빙 [눈덩이 지구]');
+    L.push('>');
+    L.push('> 결론: 감수 불가.        [ 반려 ]');
+  } else {
+    L.push('> 생물권 저장 탄소 0 도달');
+    L.push('> → 대멸종 [생물권 붕괴]');
+    L.push('> → 화학 순환은 지속, 관측 주체 소멸');
+    L.push('>');
+    L.push('> 결론: 감수 불가.        [ 반려 ]');
+  }
+  return L;
+}
+function printReport(kind, isDeath){
+  stopLoop();
+  SAVE.endings[kind]=true; SAVE.plays++; persist();
+  const e=ENDINGS[kind];
+  showScreen('report');
+  $('#reportTitle').textContent = isDeath? '감수 보고서 · 사망 기록' : '최종 감수 보고서';
+  $('#printing').style.display='inline';
+  const body=$('#reportBody'); body.innerHTML='';
+  const lines=[];
+  lines.push('┌─ 행성 감수국 / 출력 ───────────');
+  lines.push('│ 대상: 제3행성 (통칭 지구)');
+  lines.push('│ 감수관 문서번호: '+(1000+SAVE.plays));
+  lines.push('└───────────────────────────');
+  lines.push('');
+  if(isDeath){
+    buildDeathTrace(kind).forEach(l=>lines.push(l));
+    lines.push('');
+  }
+  lines.push('▣ 판정: '+e.nm);
+  lines.push('   조건: '+e.cond);
+  lines.push('');
+  lines.push('▣ 항목별 감수');
+  lines.push(' 항목 11-①: 지권→기권 유출 회계');
+  lines.push('   당신이 매장한 양 : '+fmt(G.buriedTotal));
+  lines.push('   당신이 태운 양   : '+fmt(G.burnedTotal));
+  const net=G.buriedTotal-G.burnedTotal;
+  lines.push('   순 매장          : '+fmt(net)+(net<0?'  → 감점.':'  → 가점.'));
+  lines.push('');
+  lines.push('▣ 도감 달성률: '+codexCount()+' / '+CODEX.length+'  ('+Math.round(codexCount()/CODEX.length*100)+'%)');
+  lines.push('   이번 판 신규 도감: '+ (G.newCodexThisRun? new Set(G.newCodexThisRun).size:0) +'종');
+  lines.push('');
+  if(G.decisions.length){
+    lines.push('▣ 결단 기록');
+    G.decisions.forEach(d=>lines.push('   · '+d.title+' → '+d.choice+(d.timeout?' (시간초과 자동)':'')));
+    lines.push('');
+  }
+  lines.push('▣ 감수관 총평');
+  lines.push('   "'+e.note+'"');
+  lines.push('');
+  lines.push('   최종 도장 대기...');
+  // 타이핑 출력
+  AudioSys.printer();
+  let i=0;
+  const printer=()=>{
+    if(i>=lines.length){
+      $('#printing').style.display='none';
+      $('#reportStamp').style.display='block';
+      $('#reportStamp').textContent = e.tag+' 도장 찍기';
+      $('#reportStamp').onclick=()=>{
+        doStamp(e.tag,()=>{
+          $('#reportStamp').style.display='none';
+          $('#reportGallery').style.display='block';
+          $('#reportRetry').style.display='block';
+          // 도감 100% 특별 도장
+          if(codexCount()>=CODEX.length){ setTimeout(()=>doStamp('승인',()=>toast('<span class="amber">도감 100% — 특별 감수 인가</span>')),400); }
+        });
+      };
+      return;
+    }
+    const div=document.createElement('div'); div.className='printline'; div.textContent=lines[i]||' ';
+    body.appendChild(div); void div.offsetWidth; div.classList.add('show'); body.scrollTop=body.scrollHeight;
+    if(lines[i] && lines[i].trim()) AudioSys.tone(1300+Math.random()*200,0.012,'square',0.03);
+    i++; setTimeout(printer, 90);
+  };
+  printer();
+}
+function finishGame(kind){ G.over=true; G.chainActive=false; closeAllOverlays(); printReport(kind,false); }
+
+$('#reportGallery').onclick=()=>{ renderGallery(); showScreen('gallery'); };
+$('#reportRetry').onclick=()=>{
+  // 체크포인트: 죽은 경우 현재 페이즈 시작으로, 완주 시 인트로
+  if(G && G.ended!=='win' && G.startPhaseSnapshot && G.phase>0 && G.phase<PHASES.length){
+    // 재감수 = 현재 페이즈부터
+    const ph=G.phase;
+    newGame(ph);
+    // 스냅샷 복원
+    G.C=Object.assign({},G.startPhaseSnapshot.C||CFG.start);
+    G.buriedTotal=G.startPhaseSnapshot.buried||0; G.burnedTotal=G.startPhaseSnapshot.burned||0; G.score=G.startPhaseSnapshot.score||0;
+    buildMap(); renderHUD(); renderValves(); renderTokens(); updateObjective(); updateCdxCount();
+    showScreen('game');
+    showAgeCard(PHASES[G.phase], ()=>startLoop());
+  } else {
+    backToIntro();
+  }
+};
+
+/* =====================================================================================
+   임무/지침
+   ===================================================================================== */
+const OBJECTIVES={
+  1:'원시 지구. 지권 밖으로 탄소가 새어나온다. ⑩ 화산·⑨ 해저화산·⑪ 맨틀로 유량을 관리하라. 기권 CO₂가 임계를 넘지 않게.',
+  2:'바다가 생겼다. ⑤ 용해·⑥ 방출로 기권↔수권을 조절. 수온이 오르면 ⑥ 방출이 저절로 가속된다(피드백 주의).',
+  3:'생물권 등장. ② 광합성은 기권 CO₂를 먹고, ③ 호흡은 되돌린다. 생물권을 굶기지도 태우지도 말라.',
+  4:'대매장 시대. ④ 화석 연료 생성으로 탄소를 지권에 묻어라. 매장량이 곧 당신의 재산이자 감수 점수다.',
+  5:'산업화. ① 화석 연료 연소가 열렸다. 당신이 묻은 재산이 실시간으로 태워진다. 감수관은 도장만 찍는다.',
+};
+function updateObjective(){ $('#objText').textContent=OBJECTIVES[G.phase]||''; }
+
+/* =====================================================================================
+   도감 / 갤러리 렌더
+   ===================================================================================== */
+function renderCodex(){
+  $('#codexProg').textContent=codexCount()+' / '+CODEX.length;
+  const grid=$('#codexGrid'); grid.innerHTML='';
+  CODEX.forEach(c=>{
+    const got=!!SAVE.codex[c.id];
+    const d=document.createElement('div'); d.className='cdx '+(got?'got':'locked');
+    if(got){ d.innerHTML=`<div class="tag">${c.f} → ${c.t}</div><div class="nm">${c.nm}</div><div class="src">${c.src}</div>`; }
+    else d.textContent='???';
+    grid.appendChild(d);
+  });
+}
+function renderGallery(){
+  const keys=Object.keys(ENDINGS);
+  $('#galProg').textContent=Object.keys(SAVE.endings).length+' / '+keys.length;
+  const grid=$('#galGrid'); grid.innerHTML='';
+  keys.forEach(k=>{
+    const e=ENDINGS[k], got=!!SAVE.endings[k];
+    const d=document.createElement('div'); d.className='endcard '+(got?'got':'locked');
+    if(got) d.innerHTML=`<div class="en">${e.nm}</div><div class="ec">${e.cond}</div><div class="ec" style="margin-top:3px">"${e.note}"</div>`;
+    else d.innerHTML='<div>▨▨▨</div>';
+    grid.appendChild(d);
+  });
+}
+
+/* =====================================================================================
+   인트로 오로라 (SVG 픽셀)
+   ===================================================================================== */
+function buildAurora(){
+  const svg=$('#auroraSvg'); svg.innerHTML='';
+  const NS='http://www.w3.org/2000/svg';
+  // 별
+  for(let i=0;i<40;i++){ const s=document.createElementNS(NS,'rect');
+    s.setAttribute('x',Math.floor(Math.random()*300)); s.setAttribute('y',Math.floor(Math.random()*190));
+    s.setAttribute('width',1.5); s.setAttribute('height',1.5); s.setAttribute('fill','#1a7a38');
+    s.setAttribute('opacity',(0.3+Math.random()*0.6).toFixed(2)); svg.appendChild(s);
+  }
+  // 오로라 커튼 (도트 세로 막대)
+  const cols=['#33ff66','#1a7a38','#ffb000'];
+  for(let x=0;x<300;x+=6){
+    const h=40+Math.sin(x/22)*22+Math.random()*20;
+    const r=document.createElementNS(NS,'rect');
+    r.setAttribute('x',x); r.setAttribute('y',60-h/2); r.setAttribute('width',5); r.setAttribute('height',h);
+    r.setAttribute('fill',cols[Math.floor(Math.random()*(Math.random()<0.8?2:3))]);
+    r.setAttribute('opacity',(0.15+Math.random()*0.4).toFixed(2));
+    const anim=document.createElementNS(NS,'animate');
+    anim.setAttribute('attributeName','opacity'); anim.setAttribute('values',`${(0.1+Math.random()*0.3).toFixed(2)};${(0.4+Math.random()*0.5).toFixed(2)};${(0.1+Math.random()*0.3).toFixed(2)}`);
+    anim.setAttribute('dur',(1.2+Math.random()*1.8).toFixed(1)+'s'); anim.setAttribute('repeatCount','indefinite');
+    r.appendChild(anim); svg.appendChild(r);
+  }
+  // 진입하는 감수관 셔틀 (작은 도트)
+  const ship=document.createElementNS(NS,'g');
+  ship.innerHTML='<rect x="0" y="0" width="8" height="4" fill="#33ff66"/><rect x="-4" y="1" width="4" height="2" fill="#ffb000"/>';
+  const at=document.createElementNS(NS,'animateTransform');
+  at.setAttribute('attributeName','transform'); at.setAttribute('type','translate');
+  at.setAttribute('values','300,20; 140,95; 20,150'); at.setAttribute('dur','4s'); at.setAttribute('repeatCount','indefinite');
+  ship.appendChild(at); svg.appendChild(ship);
+}
+
+/* =====================================================================================
+   인트로 타이핑
+   ===================================================================================== */
+const INTRO_TEXT='외계 문명 감수국 소속. 임무: 제3행성 거주 적합성 심사.\n외권을 통과해 진입한다. 지구 자기장에 걸려 오로라가 튄다.\n46억 년의 탄소 순환을 관리하고, 최종 감수 보고서를 제출하라.\n\n(도덕적 훈계는 감수관의 소관이 아니다. 도장을 찍을 뿐.)';
+function typeIntro(){
+  const el=$('#introSub'); el.textContent=''; let i=0;
+  const t=setInterval(()=>{ el.textContent=INTRO_TEXT.slice(0,i); i++; if(i%3===0)AudioSys.tone(1400,0.01,'square',0.02); if(i>INTRO_TEXT.length) clearInterval(t); },22);
+}
+function refreshIntroStats(){
+  $('#introStats').innerHTML=`도감 ${codexCount()}/${CODEX.length} · 엔딩 ${Object.keys(SAVE.endings).length}/${Object.keys(ENDINGS).length} · 감수 ${SAVE.plays}회`;
+}
+
+/* =====================================================================================
+   이벤트 바인딩
+   ===================================================================================== */
+$('#startBtn').onclick=()=>{ AudioSys.ensure(); startTutorial(); };
+$('#toCodex1').onclick=()=>{ renderCodex(); showScreen('codex'); };
+$('#toGallery1').onclick=()=>{ renderGallery(); showScreen('gallery'); };
+$('#codexBack').onclick=()=>{ if(G && G.running && !G.over){ showScreen('game'); } else { refreshIntroStats(); showScreen('intro'); } };
+$('#galBack').onclick=()=>{ if(G && !G.over && G.running){ showScreen('game'); } else { refreshIntroStats(); showScreen('intro'); } };
+$('#objBtn').onclick=()=>{ updateObjective(); const wasP=G.paused; G.paused=true; $('#objOv').classList.add('show'); $('#objClose').onclick=()=>{ $('#objOv').classList.remove('show'); if(!G.over && !G.chainActive) G.paused=wasP; }; };
+$('#objClose').onclick=()=>$('#objOv').classList.remove('show');
+$('#codexBtn2').onclick=()=>{ if(G) G.paused=true; renderCodex(); showScreen('codex'); };
+$('#advanceBtn').onclick=()=>{ if(G && G.phase===0){ tutorialPass(); } else if(G){ advancePhase(); } };
+$('#pauseBtn').onclick=()=>{ if(!G||G.over) return; G.paused=!G.paused; $('#pauseBtn').textContent=G.paused?'▶':'⏸'; toast(G.paused?'일시정지':'재개',900); };
+$('#menuBtn').onclick=()=>{ if(!G) return; G.paused=true; $('#menuOv').classList.add('show'); };
+$('#menuResume').onclick=()=>{ $('#menuOv').classList.remove('show'); if(G && !G.over && !G.chainActive) G.paused=false; };
+$('#menuCodex').onclick=()=>{ $('#menuOv').classList.remove('show'); renderCodex(); showScreen('codex'); };
+$('#menuGallery').onclick=()=>{ $('#menuOv').classList.remove('show'); renderGallery(); showScreen('gallery'); };
+$('#menuQuit').onclick=()=>{ $('#menuOv').classList.remove('show'); stopLoop(); if(G && !G.over){ SAVE.endings['abort']=true; persist(); } backToIntro(); };
+function backToIntro(){ stopLoop(); G=null; refreshIntroStats(); showScreen('intro'); }
+
+function toggleMute(){ SAVE.muted=!SAVE.muted; persist(); AudioSys.ensure(); const lbl=SAVE.muted?'🔇':'🔊'; $('#muteBtn').textContent=lbl; $('#muteBtn2').textContent=lbl+' 소리'; if(!SAVE.muted) AudioSys.tone(880,0.08); }
+$('#muteBtn').onclick=toggleMute; $('#muteBtn2').onclick=toggleMute;
+$('#wipeBtn').onclick=()=>{ if(confirm('도감·엔딩 등 모든 기록을 지웁니다. 계속?')){ SAVE={codex:{},endings:{},plays:0,muted:SAVE.muted}; persist(); refreshIntroStats(); toast('기록 초기화됨'); } };
+
+// 사망/완주 후 report retry 판정용
+const _origFinish=finishGame; finishGame=function(k){ if(G) G.ended='win'; _origFinish(k); };
+
+/* 첫 사용자 제스처에 오디오 언락 */
+document.body.addEventListener('touchstart',()=>AudioSys.ensure(),{once:true});
+document.body.addEventListener('mousedown',()=>AudioSys.ensure(),{once:true});
+
+/* 초기화 */
+buildAurora(); typeIntro(); refreshIntroStats();
+$('#muteBtn').textContent=SAVE.muted?'🔇':'🔊'; $('#muteBtn2').textContent=(SAVE.muted?'🔇':'🔊')+' 소리';
+</script>
+</body>
+</html>
