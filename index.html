@@ -6,8 +6,10 @@
 <meta name="theme-color" content="#050805">
 <title>행성 감수 보고서 — 탄소 순환</title>
 
-<!-- 유일하게 허용된 외부 의존성: 한글 도트/비트맵 웹폰트 (Galmuri11) -->
-<style>@import url('https://cdn.jsdelivr.net/gh/quiple/galmuri/dist/Galmuri11.css');</style>
+<!-- 유일하게 허용된 외부 의존성: 한글 도트/비트맵 웹폰트 (jsdelivr CDN 하나)
+     Galmuri 통합 CSS는 GalmuriMono11(고정폭 도트)·Galmuri11 등을 모두 제공.
+     버전 고정으로 경로 안정화. 실패 시 monospace 폴백. -->
+<style>@import url('https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css');</style>
 
 <style>
 /* =========================================================================
@@ -29,7 +31,7 @@
 html,body{height:100%;}
 body{
   background:var(--bg); color:var(--grn);
-  font-family:'Galmuri11','Galmuri',monospace;
+  font-family:'GalmuriMono11','Galmuri11',monospace;
   font-size:15px; line-height:1.5;
   overflow:hidden; position:fixed; inset:0;
   image-rendering:pixelated; image-rendering:crisp-edges;
@@ -130,21 +132,21 @@ h1,h2,h3{font-weight:normal; letter-spacing:0.5px;}
   background:radial-gradient(ellipse at 50% 40%, #06180c 0%, #030a05 100%); overflow:hidden;}
 #map{width:100%; height:100%; display:block;}
 .sphereBox{fill:rgba(8,30,15,0.55); stroke:var(--grn-dim); stroke-width:0.5;}
-.sphereLbl{fill:var(--grn); font-family:'Galmuri11',monospace; font-size:4px; text-anchor:middle;}
-.sphereAmt{fill:var(--grn-dim); font-size:2.6px; text-anchor:middle;}
+.sphereLbl{fill:var(--grn); font-family:'GalmuriMono11','Galmuri11',monospace; font-size:5px; text-anchor:middle;}
+.sphereAmt{fill:var(--grn-dim); font-size:3.2px; text-anchor:middle;}
 .flowpath{stroke:var(--grn-deep); stroke-width:0.7; fill:none; opacity:0.55;}
 .flowpath.lit{stroke:var(--amber); stroke-width:1.3; opacity:1;
   filter:drop-shadow(0 0 2px var(--amber));}
 .flowpath.chain{stroke:var(--red); stroke-width:1.6; opacity:1;
   filter:drop-shadow(0 0 3px var(--red));}
 .valve{cursor:pointer;}
-.valve .vc{fill:#04110a; stroke:var(--grn-dim); stroke-width:0.6;}
+.valve .vc{fill:#04110a; stroke:var(--grn-dim); stroke-width:0.7;}
 .valve.lv1 .vc{stroke:var(--grn); fill:#0a2414;}
 .valve.lv2 .vc{stroke:var(--amber); fill:#221800; filter:drop-shadow(0 0 2px var(--amber));}
 .valve.locked{opacity:0.28;}
-.valve .vn{fill:var(--grn); font-size:3px; text-anchor:middle; dominant-baseline:central; font-family:'Galmuri11',monospace;}
+.valve .vn{fill:var(--grn); font-size:3.6px; text-anchor:middle; dominant-baseline:central; font-family:'GalmuriMono11','Galmuri11',monospace;}
 .valve.locked .vn{fill:var(--grn-dim);}
-.valve .vstate{fill:var(--grn-dim); font-size:2px; text-anchor:middle;}
+.valve .vstate{fill:var(--grn-dim); font-size:2.4px; text-anchor:middle;}
 .valve.spin{animation:vspin 0.24s steps(3) 1;}
 @keyframes vspin{0%{transform:rotate(0)}100%{transform:rotate(30deg)}}
 
@@ -209,9 +211,9 @@ h1,h2,h3{font-weight:normal; letter-spacing:0.5px;}
 .printline.show{opacity:1;}
 
 /* 토스트 / 도감 해금 */
-#toast{position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:7500;
-  border:2px solid var(--grn); background:var(--paper); padding:8px 12px; font-size:12px;
-  display:none; max-width:90%; text-align:center;}
+#toast{position:fixed; top:40%; left:50%; transform:translateX(-50%); z-index:7500;
+  border:2px solid var(--grn); background:rgba(6,20,10,0.96); padding:10px 14px; font-size:13px;
+  display:none; max-width:86%; text-align:center; box-shadow:0 0 20px rgba(0,0,0,0.8),0 0 14px rgba(51,255,102,0.25);}
 #toast.show{display:block; animation:tin 0.25s steps(3);}
 @keyframes tin{0%{transform:translate(-50%,-16px); opacity:0}100%{transform:translate(-50%,0); opacity:1}}
 
@@ -277,7 +279,7 @@ h1,h2,h3{font-weight:normal; letter-spacing:0.5px;}
     </div>
 
     <div id="mapWrap">
-      <svg id="map" viewBox="0 0 100 108"></svg>
+      <svg id="map" viewBox="0 0 100 132" preserveAspectRatio="xMidYMid meet"></svg>
       <div id="fx"></div>
       <div id="warnBanner"></div>
     </div>
@@ -413,24 +415,24 @@ const CFG = {
    e: 구동 에너지 (solar/internal/tidal/anthro) — 상호 전환 불가
    base: 보통 유량                                                            */
 const VALVES = {
-  1:  { sym:'①', name:'화석 연료 연소', from:'geo', to:'atm', e:'anthro',  base:34, x:32, y:52 },
-  2:  { sym:'②', name:'광합성',        from:'atm', to:'bio', e:'solar',    base:20, x:34, y:37 },
-  3:  { sym:'③', name:'호흡',          from:'bio', to:'atm', e:'solar',    base:16, x:44, y:41 },
-  4:  { sym:'④', name:'화석 연료 생성', from:'bio', to:'geo', e:'solar',    base:14, x:28, y:72 },
-  5:  { sym:'⑤', name:'용해',          from:'atm', to:'hyd', e:'solar',    base:18, x:66, y:37 },
-  6:  { sym:'⑥', name:'방출',          from:'hyd', to:'atm', e:'solar',    base:18, x:60, y:41 },
-  7:  { sym:'⑦', name:'탄산 칼슘 용해', from:'geo', to:'hyd', e:'tidal',    base:8,  x:72, y:70 },
-  8:  { sym:'⑧', name:'해저 탄산염 퇴적',from:'hyd', to:'geo', e:'tidal',   base:9,  x:62, y:74 },
-  9:  { sym:'⑨', name:'해저 화산 분출', from:'geo', to:'hyd', e:'internal', base:7,  x:78, y:84 },
-  10: { sym:'⑩', name:'화산 분출',     from:'geo', to:'atm', e:'internal', base:12, x:50, y:59 },
-  11: { sym:'⑪', name:'맨틀로 하강',    from:'geo', to:'geo', e:'internal', base:20, x:50, y:98, mantle:true },
+  1:  { sym:'①', name:'화석 연료 연소', from:'geo', to:'atm', e:'anthro',  base:34, x:33, y:76 },
+  2:  { sym:'②', name:'광합성',        from:'atm', to:'bio', e:'solar',    base:20, x:29, y:41 },
+  3:  { sym:'③', name:'호흡',          from:'bio', to:'atm', e:'solar',    base:16, x:43, y:35 },
+  4:  { sym:'④', name:'화석 연료 생성', from:'bio', to:'geo', e:'solar',    base:14, x:24, y:86 },
+  5:  { sym:'⑤', name:'용해',          from:'atm', to:'hyd', e:'solar',    base:18, x:57, y:35 },
+  6:  { sym:'⑥', name:'방출',          from:'hyd', to:'atm', e:'solar',    base:18, x:71, y:41 },
+  7:  { sym:'⑦', name:'탄산 칼슘 용해', from:'geo', to:'hyd', e:'tidal',    base:8,  x:73, y:86 },
+  8:  { sym:'⑧', name:'해저 탄산염 퇴적',from:'hyd', to:'geo', e:'tidal',   base:9,  x:60, y:88 },
+  9:  { sym:'⑨', name:'해저 화산 분출', from:'geo', to:'hyd', e:'internal', base:7,  x:85, y:78 },
+  10: { sym:'⑩', name:'화산 분출',     from:'geo', to:'atm', e:'internal', base:12, x:50, y:66 },
+  11: { sym:'⑪', name:'맨틀로 하강',    from:'geo', to:'geo', e:'internal', base:20, x:50, y:122, mantle:true },
 };
 const ENAME = { solar:'태양', internal:'지구내부', tidal:'조력', anthro:'토착종' };
 const SPHERE = {
-  geo:{ nm:'지권',  x:50, y:88, w:44, h:14 },
-  atm:{ nm:'기권',  x:50, y:20, w:40, h:13 },
-  hyd:{ nm:'수권',  x:80, y:53, w:30, h:14 },
-  bio:{ nm:'생물권', x:20, y:53, w:30, h:14 },
+  geo:{ nm:'지권',  x:50, y:107, w:50, h:18 },
+  atm:{ nm:'기권',  x:50, y:16,  w:44, h:16 },
+  hyd:{ nm:'수권',  x:82, y:60,  w:30, h:18 },
+  bio:{ nm:'생물권', x:18, y:60,  w:30, h:18 },
 };
 
 /* ---------- 도감 33종 (학습지 5-6 상호작용 표 그대로) ----------
@@ -611,9 +613,9 @@ function buildMap(){
   const el=(t,a)=>{ const e=document.createElementNS(NS,t); for(const k in a) e.setAttribute(k,a[k]); return e; };
   // 권 박스
   for(const key in SPHERE){ const s=SPHERE[key];
-    map.appendChild(el('rect',{class:'sphereBox',x:s.x-s.w/2,y:s.y-s.h/2,width:s.w,height:s.h,rx:1,'data-sph':key}));
-    const lbl=el('text',{class:'sphereLbl',x:s.x,y:s.y-1.5}); lbl.textContent=s.nm; map.appendChild(lbl);
-    const amt=el('text',{class:'sphereAmt',x:s.x,y:s.y+3,id:'amt_'+key}); amt.textContent=''; map.appendChild(amt);
+    map.appendChild(el('rect',{class:'sphereBox',x:s.x-s.w/2,y:s.y-s.h/2,width:s.w,height:s.h,rx:1.5,'data-sph':key}));
+    const lbl=el('text',{class:'sphereLbl',x:s.x,y:s.y-1}); lbl.textContent=s.nm; map.appendChild(lbl);
+    const amt=el('text',{class:'sphereAmt',x:s.x,y:s.y+5,id:'amt_'+key}); amt.textContent=''; map.appendChild(amt);
   }
   // 흐름 경로 + 밸브 노드
   for(const k in VALVES){ const v=VALVES[k];
@@ -622,9 +624,9 @@ function buildMap(){
       d:`M ${from.x} ${from.y} Q ${v.x} ${v.y} ${to.x} ${to.y}`});
     map.appendChild(path);
     const g=el('g',{class:'valve',id:'valve_'+k,'data-v':k});
-    g.appendChild(el('circle',{class:'vc',cx:v.x,cy:v.y,r:3.4}));
+    g.appendChild(el('circle',{class:'vc',cx:v.x,cy:v.y,r:4.2}));
     const t=el('text',{class:'vn',x:v.x,y:v.y}); t.textContent=v.sym; g.appendChild(t);
-    const st=el('text',{class:'vstate',x:v.x,y:v.y+5.4,id:'vst_'+k}); g.appendChild(st);
+    const st=el('text',{class:'vstate',x:v.x,y:v.y+7,id:'vst_'+k}); g.appendChild(st);
     g.addEventListener('click',()=>tapValve(k));
     map.appendChild(g);
   }
@@ -724,7 +726,7 @@ function popNumber(sphereKey, delta){
   const s=SPHERE[sphereKey]; if(!s) return;
   const wrap=$('#fx'), rect=$('#mapWrap').getBoundingClientRect();
   const el=document.createElement('div'); el.className='floatnum';
-  el.style.left=(s.x/100*rect.width)+'px'; el.style.top=(s.y/108*rect.height)+'px';
+  el.style.left=(s.x/100*rect.width)+'px'; el.style.top=(s.y/132*rect.height)+'px';
   el.style.color = delta>0? 'var(--grn)':'var(--red)';
   el.textContent=(delta>0?'+':'')+Math.round(delta);
   wrap.appendChild(el); setTimeout(()=>el.remove(),900);
@@ -1018,8 +1020,8 @@ function doStamp(tag, done){
   mark.innerHTML=`<svg width="180" height="180" viewBox="0 0 180 180">
     <circle cx="90" cy="90" r="78" fill="none" stroke="currentColor" stroke-width="6"/>
     <circle cx="90" cy="90" r="66" fill="none" stroke="currentColor" stroke-width="2"/>
-    <text x="90" y="82" text-anchor="middle" font-family="Galmuri11,monospace" font-size="46" fill="currentColor">${tag}</text>
-    <text x="90" y="120" text-anchor="middle" font-family="Galmuri11,monospace" font-size="13" fill="currentColor">監修官</text>
+    <text x="90" y="82" text-anchor="middle" font-family="GalmuriMono11,Galmuri11,monospace" font-size="46" fill="currentColor">${tag}</text>
+    <text x="90" y="120" text-anchor="middle" font-family="GalmuriMono11,Galmuri11,monospace" font-size="13" fill="currentColor">監修官</text>
   </svg>`;
   layer.classList.add('show'); mark.classList.remove('slam'); void mark.offsetWidth; mark.classList.add('slam');
   // 손맛: 흔들림 + 저음 쿵 + 진동 + 잉크
